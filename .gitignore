@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.yarn/
+
+# Build output
+.next/
+out/
+build/
+dist/
+.turbo/
+
+# Environment — never commit real secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# TypeScript / test caches
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+
+# ---------------------------------------------------------------------------
+# IMPORTANT: public assets are part of the product and must be committed.
+# Do NOT add blanket rules like `*.jpg`, `*.png`, `public/`, `images/` or
+# `uploads/` to this file. The editorial photography in public/images and the
+# uploaded logos/PDFs in public/uploads are required for the site to render.
+# ---------------------------------------------------------------------------

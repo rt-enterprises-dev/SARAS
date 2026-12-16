@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" fill="none" role="img" aria-label="SARAS emblem">
+  <title>SARAS</title>
+  <desc>Geometric emblem inspired by Goddess Saraswati uniting an open book, sacred lotus, rising hamsa swan wings, a calligrapher's fountain-pen nib, and the golden bindu spark of wisdom.</desc>
+  <!-- Bindu: poised spark of illumination -->
+  <circle cx="32" cy="9" r="2.65" fill="#B88C3E"/>
+  <!-- Central lotus petal & fountain-pen nib -->
+  <path fill="#16181D" d="M31.55 14.2C24.8 22.2 21.6 29.8 22.6 37C23.4 42.1 26.8 45.8 32 48.2C37.2 45.8 40.6 42.1 41.4 37C42.4 29.8 39.2 22.2 32.45 14.2L32.48 29.52A2.25 2.85 0 1 1 31.52 29.52L31.55 14.2Z"/>
+  <!-- Lotus petals / Hamsa swan wings -->
+  <path fill="#16181D" d="M25.2 46.2C22.1 43.2 20.4 39.2 20 34.4C19.4 28.4 15.4 24.4 9.6 22.8C9.8 34.2 15.8 42.6 25.2 46.2Z"/>
+  <path fill="#16181D" d="M38.8 46.2C41.9 43.2 43.6 39.2 44 34.4C44.6 28.4 48.6 24.4 54.4 22.8C54.2 34.2 48.2 42.6 38.8 46.2Z"/>
+  <!-- Open book pages / resting calyx -->
+  <path fill="#16181D" d="M31 50.6C24 47.2 14.8 46.6 6 48.2C11.2 53.6 20.2 55.4 30.5 53.5C30.9 52.6 31 51.6 31 50.6Z"/>
+  <path fill="#16181D" d="M33 50.6C40 47.2 49.2 46.6 58 48.2C52.8 53.6 43.8 55.4 33.5 53.5C33.1 52.6 33 51.6 33 50.6Z"/>
+</svg>

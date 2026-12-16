@@ -1,0 +1,567 @@
+// Shared, framework-agnostic site configuration (safe to import from client and server).
+// Navigation, footer, section copy and SEO metadata for SARAS.
+
+export const SITE = {
+  name: "SARAS",
+  tagline: "Wisdom, Education & Career",
+  url: "https://saras.edu.np",
+  title: "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal",
+  description:
+    "Inspired by Goddess Saraswati. Discover schools, colleges, universities, degrees, scholarships, study notes, and student jobs across Nepal in one calm place.",
+  logo: "/images/saras-lockup.svg",
+  mark: "/images/saras-mark.svg",
+  email: "hello@saras.edu.np",
+};
+
+/**
+ * Sections kept out of the public site until SARAS publishes original material.
+ * Middleware answers these with a real 404 and they are excluded from the sitemap.
+ */
+export const RETIRED_SECTIONS = new Set(["blogs", "news", "events", "watch", "materials"]);
+
+/** Primary header links (visible on desktop) — every core pillar in 7 crisp words. */
+export const NAV_PRIMARY = [
+  { href: "/schools", label: "Schools" },
+  { href: "/colleges", label: "Colleges" },
+  { href: "/universities", label: "Universities" },
+  { href: "/degree", label: "Degrees" },
+  { href: "/jobs", label: "Jobs" },
+  { href: "/compare", label: "Compare" },
+  { href: "/tools", label: "Tools" },
+];
+
+/** Links behind the "More" dropdown. */
+export const NAV_MORE = [
+  { href: "/match", label: "Find My Match" },
+  { href: "/scholarship", label: "Scholarships" },
+  { href: "/exams", label: "Entrance Exams" },
+  { href: "/notes", label: "Study Notes" },
+  { href: "/past-papers", label: "Past Papers" },
+  { href: "/early-childhood", label: "Early Childhood" },
+  { href: "/top-colleges", label: "Top Colleges" },
+  { href: "/programs", label: "Programs" },
+  { href: "/consultancy", label: "Study Abroad" },
+  { href: "/short-term-courses", label: "Skill Courses" },
+  { href: "/shortlist", label: "My Shortlist" },
+  { href: "/brand", label: "Brand & Logo" },
+  { href: "/membership", label: "For Institutions" },
+  { href: "/contact", label: "Contact Us" },
+];
+
+/** Footer link columns (Explore / Student Tools / Resources). */
+export const FOOTER_GROUPS = [
+  {
+    header: "Explore",
+    links: [
+      { title: "Schools (+2)", href: "/schools" },
+      { title: "Colleges", href: "/colleges" },
+      { title: "Universities", href: "/universities" },
+      { title: "Degrees", href: "/degree" },
+      { title: "Scholarships", href: "/scholarship" },
+      { title: "Jobs & Internships", href: "/jobs" },
+    ],
+  },
+  {
+    header: "Student Tools",
+    links: [
+      { title: "Compare Colleges", href: "/compare" },
+      { title: "Guided Match Quiz", href: "/match" },
+      { title: "GPA & Eligibility", href: "/tools?tab=gpa" },
+      { title: "Entrance Practice", href: "/tools?tab=practice" },
+      { title: "Cost Calculator", href: "/tools?tab=cost" },
+      { title: "My Shortlist", href: "/shortlist" },
+    ],
+  },
+  {
+    header: "Resources",
+    links: [
+      { title: "Study Notes", href: "/notes" },
+      { title: "Past & Model Papers", href: "/past-papers" },
+      { title: "Early Childhood & Schools", href: "/early-childhood" },
+      { title: "Entrance Exams", href: "/exams" },
+      { title: "Study Abroad", href: "/consultancy" },
+      { title: "Skill Courses", href: "/short-term-courses" },
+      { title: "About SARAS", href: "/about-us" },
+      { title: "Brand & Logo", href: "/brand" },
+    ],
+  },
+];
+
+/** Listing pages (`/[section]`): SEO titles, meta descriptions, H1 copy and banner art. */
+export type ListPageMeta = {
+  title: string; // <title> — keyword-led, under ~60 chars
+  description: string; // meta description, 145–165 chars with primary + secondary keywords
+  h1?: string; // on-page heading (shorter, human)
+  eyebrow?: string;
+  intro?: string; // supporting paragraph rendered under the H1
+  banner?: string; // editorial photograph
+  bannerAlt?: string;
+  keywords?: string[];
+};
+
+export const LIST_PAGES: Record<string, ListPageMeta> = {
+  colleges: {
+    title: "Best Colleges in Nepal 2026 — Fees, Courses & Rankings",
+    description:
+      "Compare 140+ colleges in Nepal by course, district, university affiliation, fees and objective institutional scores. Filter BSc CSIT, BIT, BBA, MBA and nursing colleges.",
+    h1: "Colleges in Nepal",
+    eyebrow: "College directory",
+    intro:
+      "Filter colleges by degree, district, affiliation and institute type, then compare fees, facilities and contact details side by side.",
+    banner: "/images/hero-campus.jpg",
+    bannerAlt: "Modern university campus library and courtyard at sunrise in Nepal",
+    keywords: ["colleges in nepal", "best college in kathmandu", "BSc CSIT colleges", "BBA colleges in nepal", "college fees"],
+  },
+  "top-colleges": {
+    title: "Top 10 Colleges in Nepal 2026 — Ranked & Compared",
+    description:
+      "Top colleges in Nepal for each course, shown with the SARAS profile score: degrees offered, affiliation, facilities and contact details.",
+    h1: "Top colleges in Nepal",
+    eyebrow: "Rankings",
+    intro: "The college leading each course on SARAS, shown with its SARAS profile score.",
+    banner: "/images/edu-campus-life.jpg",
+    bannerAlt: "Nepali college students studying together on sunlit campus steps",
+    keywords: ["top colleges in nepal", "best college ranking nepal", "top 10 colleges kathmandu"],
+  },
+  schools: {
+    title: "+2 Schools in Nepal 2026 — Science, Management & A-Levels",
+    description:
+      "Browse 85+ higher secondary schools in Nepal for +2 Science, Management, Humanities, Law and A-Levels with fees, boards, streams and admission details.",
+    h1: "Schools in Nepal",
+    eyebrow: "School directory",
+    intro:
+      "After SEE, compare +2 and A-Level schools across Nepal — streams, fee structures, placement records and campus facilities in one place.",
+    banner: "/images/edu-school-plus2.jpg",
+    bannerAlt: "Nepali higher secondary school students walking through a sunlit school courtyard",
+    keywords: ["+2 colleges in nepal", "best school after SEE", "A level schools nepal", "science +2 kathmandu"],
+  },
+  universities: {
+    title: "Universities in Nepal & Abroad — Programs, Rankings, Affiliations",
+    description:
+      "Explore 49 universities in Nepal and overseas: Tribhuvan, Kathmandu, Purbanchal and more, with QS rankings, programs offered and affiliated colleges.",
+    h1: "Universities",
+    eyebrow: "University directory",
+    intro:
+      "Affiliating universities in Nepal and partner institutions abroad — see rankings, programs, and every college affiliated to each university.",
+    banner: "/images/edu-abroad.jpg",
+    bannerAlt: "Sunlit university colonnade overlooking a quiet quadrangle lawn",
+    keywords: ["universities in nepal", "tribhuvan university", "kathmandu university", "QS ranking nepal"],
+  },
+  degree: {
+    title: "Degrees & Courses in Nepal | BSc CSIT, BIT, BBA, MBA, MBBS",
+    description:
+      "Explore 149 bachelor's and master's degrees in Nepal — eligibility, duration, fees and the colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
+    h1: "Degrees & courses",
+    eyebrow: "Degree catalogue",
+    intro:
+      "Every undergraduate and postgraduate degree in Nepal, with the colleges that offer it, entry requirements and typical fee ranges.",
+    banner: "/images/edu-convocation.jpg",
+    bannerAlt: "University graduates in academic gowns celebrating on a sunlit campus lawn",
+    keywords: ["BSc CSIT", "BIT nepal", "BBA course", "MBA in nepal", "MBBS eligibility", "degree courses nepal"],
+  },
+  disciplines: {
+    title: "Fields of Study in Nepal — IT, Engineering, Medicine, Law",
+    description:
+      "Browse every field of study in Nepal: information technology, engineering, management, medical sciences, law, hospitality, humanities and agriculture.",
+    h1: "Fields of study",
+    eyebrow: "Disciplines",
+    intro: "Start from the subject you love, then see every degree and college that teaches it.",
+    banner: "/images/edu-classroom.jpg",
+    bannerAlt: "Bright modern university library reading gallery with mountain views",
+    keywords: ["fields of study nepal", "IT courses", "engineering disciplines", "medical courses nepal"],
+  },
+  programs: {
+    title: "University Programs in Nepal — Duration, Fees & Eligibility",
+    description:
+      "Search 282 university programs in Nepal with duration, credits, delivery mode, eligibility, curriculum and career outcomes by university and degree.",
+    h1: "Academic programs",
+    eyebrow: "Program catalogue",
+    intro: "Program-level detail for Nepali universities: duration, credits, eligibility, curriculum, delivery mode and career pathways.",
+    banner: "/images/study-minimal.jpg",
+    bannerAlt: "Minimal study desk with notebook and laptop in a sunlit library",
+    keywords: ["university programs nepal", "program eligibility", "semester system nepal"],
+  },
+  blogs: {
+    title: "Education Guides & Blog | Colleges, Scholarships, Careers Nepal",
+    description:
+      "Practical guides on choosing colleges in Nepal, entrance preparation, scholarships after SEE and +2, studying abroad, and student career planning.",
+    h1: "Guides & journal",
+    eyebrow: "The SARAS journal",
+    intro: "Honest, research-backed guides on admissions, fees, scholarships, exams and careers in Nepal.",
+    banner: "/images/edu-campus-life.jpg",
+    bannerAlt: "Students reading and discussing notes together on campus",
+    keywords: ["study in nepal guide", "scholarship after SEE", "entrance preparation tips"],
+  },
+  news: {
+    title: "Education News & Admission Notices Nepal 2026",
+    description:
+      "Latest admission notices, exam results, scholarship announcements and education news from Nepali colleges, schools and universities — updated daily.",
+    h1: "News & notices",
+    eyebrow: "Newsroom",
+    intro: "Admission notices, result publications, scholarship calls and university circulars, newest first.",
+    banner: "/images/edu-classroom.jpg",
+    bannerAlt: "Quiet sunlit university library reading room",
+    keywords: ["admission notice nepal", "exam result nepal", "education news nepal"],
+  },
+  events: {
+    title: "Education Fairs & Events in Nepal 2026",
+    description:
+      "Upcoming education fairs, university orientations, admission counselling sessions, seminars and career events for students across Nepal.",
+    h1: "Events",
+    eyebrow: "What's happening",
+    intro: "Education fairs, orientations, webinars and admission counselling events happening across Nepal.",
+    banner: "/images/edu-campus-life.jpg",
+    bannerAlt: "Students gathered at a campus event",
+    keywords: ["education fair nepal", "university orientation", "student events kathmandu"],
+  },
+  scholarship: {
+    title: "Scholarships in Nepal 2026 — Merit, Need-Based & Abroad",
+    description:
+      "Find open scholarships for Nepali students: merit-based, need-based, government and international awards with amounts, eligibility and deadlines.",
+    h1: "Scholarships",
+    eyebrow: "Funding your studies",
+    intro: "Merit, need-based, government and international scholarships open to Nepali students — with amounts and application deadlines.",
+    banner: "/images/edu-convocation.jpg",
+    bannerAlt: "Graduate holding a degree folder on a sunlit university lawn",
+    keywords: ["scholarships in nepal", "merit scholarship", "study abroad scholarship", "scholarship deadline"],
+  },
+  consultancy: {
+    title: "Study Abroad Consultancies in Nepal — Listed & Compared",
+    description:
+      "Compare education consultancies in Nepal for study abroad, with their listed destinations, services and contact details.",
+    h1: "Study abroad consultancies",
+    eyebrow: "Study abroad partners",
+    intro: "Education consultancies in Nepal with their destinations, listed services and contact details. Ask every provider for written terms.",
+    banner: "/images/edu-abroad.jpg",
+    bannerAlt: "International university quadrangle in soft morning mist",
+    keywords: ["study abroad consultancy nepal", "education consultancy kathmandu", "study in australia nepal"],
+  },
+  "short-term-courses": {
+    title: "Short-Term Skill Courses & Training in Nepal 2026",
+    description:
+      "Short professional courses in Nepal — IT, language, IELTS/PTE prep, design, hospitality and business skills with fees, duration, schedule and seats.",
+    h1: "Short-term courses",
+    eyebrow: "Skill up fast",
+    intro: "Short professional courses and workshops with fees, duration, class schedule, mode and available seats.",
+    banner: "/images/study-minimal.jpg",
+    bannerAlt: "Notebook and laptop on a bright study desk",
+    keywords: ["short term courses nepal", "IELTS classes kathmandu", "skill training nepal"],
+  },
+  exams: {
+    title: "Entrance Exams in Nepal 2026 — Dates, Fees & Syllabus",
+    description:
+      "Complete entrance exam calendar for Nepal: IOE, CEE/MEC, CMAT, KUUMAT, CSIT, BIT and BCA exams with dates, fees, syllabus and past questions.",
+    h1: "Entrance exams",
+    eyebrow: "Dates, fees & syllabus",
+    intro: "Entrance and board exam details — opening and closing dates, fees, full marks, syllabus and past questions.",
+    banner: "/images/edu-past-papers.jpg",
+    bannerAlt: "Neatly stacked archival examination booklets and study papers on a desk",
+    keywords: ["IOE entrance", "CEE exam nepal", "CMAT date", "entrance exam syllabus"],
+  },
+  vacancies: {
+    title: "Vacancies & Career Openings in Nepal",
+    description: "Current job vacancies and career openings at SARAS and partner organisations across Nepal, with role details and application steps.",
+    h1: "Vacancies",
+    eyebrow: "Join the team",
+    intro: "Open roles at SARAS and partner organisations, with full descriptions and application details.",
+    banner: "/images/edu-careers.jpg",
+    bannerAlt: "Two young graduates collaborating at a bright studio desk",
+    keywords: ["vacancies nepal", "jobs kathmandu"],
+  },
+  watch: {
+    title: "Education Videos | College Tours, Exam Prep & Career Advice",
+    description: "Watch concise education videos on choosing colleges in Nepal, entrance exam preparation, scholarship applications and student life.",
+    h1: "Video guides",
+    eyebrow: "Watch & learn",
+    intro: "Short, focused videos on admissions, exam preparation, scholarships and student life in Nepal.",
+    banner: "/images/edu-classroom.jpg",
+    bannerAlt: "Sunlit university study gallery",
+    keywords: ["education videos nepal", "college tour video"],
+  },
+  materials: {
+    title: "Study Materials & Notes | Class 11, 12, IOE & CEE Preparation",
+    description:
+      "Free and premium study notes for Class 11 and 12 Science, Management and Humanities, plus IOE, CEE and entrance exam preparation material in PDF.",
+    h1: "Study materials",
+    eyebrow: "Study library",
+    intro: "Organised notes and past papers for Class 11–12 and entrance preparation — Physics, Chemistry, Maths, Biology and more.",
+    banner: "/images/edu-study-notes.jpg",
+    bannerAlt: "Open study notebook, eyeglasses and pencil on a wooden desk",
+    keywords: ["class 12 notes nepal", "class 11 physics notes", "IOE preparation", "CEE notes pdf"],
+  },
+  search: {
+    title: "Search Schools, Colleges, Degrees & Jobs in Nepal",
+    description:
+      "Search the SARAS education directory: schools, colleges, universities, degrees, scholarships, entrance exams, study notes and student jobs in Nepal.",
+    h1: "Search",
+    eyebrow: "Federated search",
+    intro: "One search across every school, college, university, degree, scholarship, exam, article and job in the directory.",
+    keywords: ["search colleges nepal"],
+  },
+};
+
+/** Static pages whose body copy lives in the site_config table. */
+export const LEGAL_PAGES: Record<string, { title: string; configKey: string; description: string }> = {
+  "about-us": { title: "About SARAS", configKey: "legal_about_us", description: "Our mission, inspired by Goddess Saraswati." },
+  "service-pricing": {
+    title: "Service Pricing",
+    configKey: "legal_service_pricing",
+    description: "Listing options and pricing for colleges and schools.",
+  },
+  "membership-pricing": {
+    title: "Membership Pricing",
+    configKey: "legal_membership_pricing",
+    description: "Membership plans for institutions.",
+  },
+  "promote-college-school": {
+    title: "Promote Your College and School",
+    configKey: "legal_promote_college_school",
+    description: "How institutions can partner with SARAS.",
+  },
+  "advertising-policy": {
+    title: "Advertising Policy",
+    configKey: "legal_advertising_policy",
+    description: "Guidelines for advertisements and sponsored content.",
+  },
+  "privacy-policy": {
+    title: "Privacy Policy",
+    configKey: "legal_privacy_policy",
+    description: "How SARAS collects, uses and protects personal information.",
+  },
+  disclaimer: {
+    title: "Disclaimer",
+    configKey: "legal_disclaimer",
+    description: "Terms and disclaimers for using SARAS.",
+  },
+};
+
+/** Tool, career and static pages — same SEO structure as listing pages. */
+export const TOOL_PAGES: Record<string, ListPageMeta> = {
+  jobs: {
+    title: "Student Jobs & Internships in Nepal 2026 — Paid, Part-Time",
+    description:
+      "Browse paid internships, student part-time roles, research fellowships and fresher roles in Nepal. Employers can list their opportunities on SARAS.",
+    h1: "Student jobs & internships",
+    eyebrow: "Careers & early talent",
+    intro:
+      "Internships, part-time roles that fit around classes, research fellowships and entry-level roles, each listed by the employer that offers it.",
+    banner: "/images/edu-careers.jpg",
+    bannerAlt: "Two young graduate interns collaborating over drawings and a laptop in a sunlit studio",
+    keywords: ["student jobs nepal", "internships kathmandu", "part time job for students", "freshers jobs nepal"],
+  },
+  compare: {
+    title: "Compare Colleges in Nepal Side by Side — Fees, Courses & Scores",
+    description:
+      "Compare up to three Nepali colleges side by side: fees, degrees offered, university affiliation, facilities, contact details and objective SARAS scores.",
+    h1: "Compare colleges",
+    eyebrow: "Decision tool",
+    intro: "Place up to three colleges next to each other and compare fees, degrees, affiliations, facilities and objective SARAS scores.",
+    banner: "/images/edu-planning-desk.jpg",
+    bannerAlt: "Overhead view of a planning desk with two laptops and a hand-drawn comparison chart",
+    keywords: ["compare colleges nepal", "college comparison tool", "college fees comparison"],
+  },
+  match: {
+    title: "College Match Quiz — Find Your Best College in Nepal",
+    description:
+      "Answer four questions about your level, field, location and priorities to get a ranked shortlist of colleges in Nepal matched to you, with match scores.",
+    h1: "Find your college match",
+    eyebrow: "Guided matchmaker",
+    intro: "Four calm questions, scored against our live directory of schools, colleges, degrees and rankings.",
+    banner: "/images/edu-classroom.jpg",
+    bannerAlt: "Bright university library reading gallery overlooking misty hills",
+    keywords: ["which college is best for me", "college finder nepal", "college match quiz"],
+  },
+  tools: {
+    title: "Student Tools | GPA Converter, Fee Calculator, Entrance Practice",
+    description:
+      "Free tools for Nepali students: NEB GPA to percentage converter with eligibility check, tuition and scholarship calculator, entrance practice questions, focus timer.",
+    h1: "Student tools",
+    eyebrow: "Plan with clarity",
+    intro:
+      "Convert NEB grades, practise entrance questions, estimate net tuition after scholarships, time study blocks and track every deadline.",
+    banner: "/images/edu-planning-desk.jpg",
+    bannerAlt: "Minimal desk with notebook, comparison sketch, glasses and pen",
+    keywords: ["GPA to percentage nepal", "NEB grade calculator", "college fee calculator", "entrance practice"],
+  },
+  shortlist: {
+    title: "My Shortlist — Saved Colleges & Application Tracker",
+    description:
+      "Save colleges to your shortlist, track each application stage, keep private notes and tick off admission documents in one calm personal workspace.",
+    h1: "My shortlist",
+    eyebrow: "Personal workspace",
+    intro: "Organise saved colleges, track application stages, keep private notes and check off admission documents.",
+    keywords: ["college shortlist", "application tracker"],
+  },
+  brand: {
+    title: "SARAS Brand & Logo — Meaning, Construction & Assets",
+    description:
+      "The story and geometry of the SARAS emblem inspired by Goddess Saraswati: bindu, lotus-pen nib, swan wings and open book, plus downloadable SVG assets.",
+    h1: "The SARAS mark",
+    eyebrow: "Visual identity",
+    intro:
+      "Named after Goddess Saraswati — wisdom, learning, arts and discernment. Built on a 64 × 64 symmetrical grid so it stays crisp at every scale.",
+    banner: "/images/study-minimal.jpg",
+    bannerAlt: "Quiet minimal study desk in soft natural light",
+    keywords: ["SARAS logo", "brand identity"],
+  },
+};
+
+/** Other static pages built from dynamic data or forms. */
+export const STATIC_PAGES: Record<string, ListPageMeta> = {
+  faqs: {
+    title: "FAQs — About Colleges, Admissions & Scholarships in Nepal",
+    description:
+      "Answers to common questions about finding colleges in Nepal, +2 admissions after SEE, entrance exams, fees, scholarships and studying abroad.",
+    h1: "Frequently asked questions",
+    eyebrow: "Support",
+    intro: "Straight answers about admissions, fees, scholarships and how SARAS keeps its data accurate.",
+    keywords: ["faq colleges nepal", "admission questions"],
+  },
+  admission: {
+    title: "Admission Guide Nepal 2026 — Dates, Exams & Application Steps",
+    description:
+      "Nepal admission calendar and guidance: entrance exam dates, application windows, required documents, eligibility and the best programs to apply for.",
+    h1: "Admissions",
+    eyebrow: "Application season",
+    intro: "Entrance exam dates, application windows and the programs opening soon — all in one calendar view.",
+    banner: "/images/edu-planning-desk.jpg",
+    bannerAlt: "Planning desk with notebook and comparison chart sketch",
+    keywords: ["admission nepal 2026", "college admission dates", "entrance exam calendar"],
+  },
+  career: {
+    title: "Careers at SARAS — Join Our Education Team",
+    description: "Open roles at SARAS in Kathmandu: content, partnerships, engineering and student support. See current vacancies and how to apply.",
+    h1: "Careers at SARAS",
+    eyebrow: "Join the team",
+    intro: "We build the calmest way for Nepali students to choose their education. Current openings below.",
+    banner: "/images/edu-careers.jpg",
+    bannerAlt: "Young professionals collaborating at a bright studio desk",
+    keywords: ["careers nepal", "jobs kathmandu"],
+  },
+  contact: {
+    title: "Contact SARAS — Colleges, Admissions & Partnership Enquiries",
+    description:
+      "Contact the SARAS team for college guidance, admission help, scholarship questions, data corrections or institutional listing and partnership enquiries.",
+    h1: "Contact us",
+    eyebrow: "We're here to help",
+    intro: "Questions about a college, an admission, a data correction, or listing your institution? Send a note.",
+    keywords: ["contact saras", "education helpline nepal"],
+  },
+  membership: {
+    title: "List Your College or School on SARAS — Membership & Pricing",
+    description:
+      "Partner with SARAS to publish your college or school profile, programs, fees and admission notices to thousands of Nepali students every month.",
+    h1: "For institutions",
+    eyebrow: "Partnerships",
+    intro: "Publish your profile, programmes, fee structure and admission dates where Nepali students are already searching.",
+    banner: "/images/hero-campus.jpg",
+    bannerAlt: "Modern campus library and courtyard at sunrise",
+    keywords: ["list college nepal", "institution membership", "college advertising nepal"],
+  },
+};
+
+/** Updates legacy platform brand text in prose/FAQ copy while preserving external asset URLs. */
+export function brandCopy(input: string | null | undefined): string {
+  if (!input) return "";
+  return input
+    .replace(/MeroUni Pvt\. Ltd\./gi, "SARAS Education Pvt. Ltd.")
+    .replace(/info@merouni\.com/gi, SITE.email)
+    .replace(/https?:\/\/(www\.)?merouni\.com\/?/gi, "SARAS ")
+    .replace(/\bMeroUni\.com\b/gi, "SARAS")
+    .replace(/\bMeroUni\b/gi, "SARAS");
+}
+
+/** Maps a college/school record to its public detail route. */
+export function instHref(levels: string[] | null | undefined): string {
+  const l = levels ?? [];
+  return l.includes("School") && !l.includes("College") ? "/schools" : "/colleges";
+}
+
+export function txt(v: unknown): string {
+  return v === null || v === undefined ? "" : String(v);
+}
+
+export function stripHtml(html: string | null | undefined): string {
+  return (html ?? "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function excerpt(html: string | null | undefined, max = 160): string {
+  const plain = stripHtml(html);
+  return plain.length > max ? `${plain.slice(0, max).trimEnd()}…` : plain;
+}
+
+/**
+ * Removes scripts, inline event handlers and javascript: URLs from CMS HTML, and
+ * demotes any imported <h1> so each page keeps exactly one H1 for SEO and screen readers.
+ */
+export function sanitizeHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/(href|src)\s*=\s*"\s*javascript:[^"]*"/gi, '$1="#"')
+    .replace(/<h1(\s[^>]*)?>/gi, "<h2$1>")
+    .replace(/<\/h1>/gi, "</h2>");
+}
+
+/**
+ * Returns an image URL only when it is hosted by SARAS itself (a path beginning with "/").
+ * Remote images are never hot-linked: third-party photographs and logos are not used
+ * without a licence on file.
+ */
+export function imageSrc(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const u = url.trim();
+  if (!u.startsWith("/") || u.startsWith("//") || u.includes("..")) return undefined;
+  return u.replace(/ /g, "%20");
+}
+
+export function youtubeEmbed(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m =
+    url.match(/youtu\.be\/([\w-]{6,})/) ||
+    url.match(/[?&]v=([\w-]{6,})/) ||
+    url.match(/youtube\.com\/embed\/([\w-]{6,})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+}
+
+export function formatDate(d: Date | string | null | undefined): string {
+  if (!d) return "";
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "Asia/Kathmandu",
+  });
+}
+
+export type FaqItem = { question: string; answer: string };
+export function parseFaq(raw: string | null | undefined): FaqItem[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? (v as FaqItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Builds a query string href, dropping empty values. */
+export function qsHref(pathname: string, params: Record<string, string | number | undefined | null>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "" && v !== 1 && v !== "1") sp.set(k, String(v));
+  }
+  const s = sp.toString();
+  return s ? `${pathname}?${s}` : pathname;
+}
