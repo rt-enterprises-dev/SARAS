@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-// Generic listing route for every top-level section of merouni.com:
+// Generic listing route for every top-level section of SARAS:
 // /colleges, /top-colleges, /schools, /universities, /degree, /disciplines, /programs,
 // /blogs, /news, /events, /scholarship, /consultancy, /short-term-courses, /exams,
 // /vacancies, /watch, /materials, /search, plus static info pages.
@@ -42,11 +42,13 @@ import {
   listUniversities,
   listVacancies,
   listVideos,
+  SCHOOL_CATEGORIES,
   degreeCollegeCounts,
   searchAll,
   universityOptions,
   type MaterialNode,
 } from "@/lib/queries";
+import { isListingFeatured } from "@/lib/admin-store";
 import {
   LEGAL_PAGES,
   LIST_PAGES,
@@ -56,8 +58,11 @@ import {
   brandCopy,
   excerpt,
   formatDate,
+  formatDateLabel,
+  formatPriceLabel,
   imageSrc,
   instHref,
+  isPreviewJob,
   parseFaq,
   youtubeEmbed,
 } from "@/lib/site";
@@ -164,7 +169,7 @@ export function generateMetadata({ params }: { params: { section: string } }) {
   const meta = metaFor(section) ?? (LEGAL_PAGES[section] ? { ...LEGAL_PAGES[section] } : null);
   if (!meta) return { title: "Page not found" };
 
-  const path = `/${section}`;
+  const path = section === "top-colleges" ? "/suggested-colleges" : `/${section}`;
   const title = "title" in meta ? meta.title : section;
   const description = "description" in meta ? meta.description : "";
   const image = "banner" in meta && meta.banner ? meta.banner : "/images/hero-campus.jpg";
@@ -248,23 +253,26 @@ export default function SectionPage({ params, searchParams }: Props) {
     const type = one(sp.type) || undefined;
     const district = one(sp.district) || undefined;
     const province = one(sp.province) || undefined;
-    const degree = toInt(one(sp.degree));
-    const university = toInt(one(sp.university));
+    const degree = level === "College" ? toInt(one(sp.degree)) : undefined;
+    const university = level === "College" ? toInt(one(sp.university)) : undefined;
+    const stage = level === "School" ? one(sp.stage) || undefined : undefined;
     const sort = one(sp.sort) || undefined;
     const [result, degrees, universities, districts] = [
       isSuggested
         ? collegesByScore(48, { q, type, district, province, degree, university, sort })
-        : listInstitutions(level, { q, page, type, district, province, degree, university, sort }),
+        : listInstitutions(level, { q, page, type, district, province, degree, university, stage, sort }),
       degreeOptions(),
       universityOptions(),
       districtOptions(),
     ];
-    const base = { q, type, district, province, degree: degree?.toString(), university: university?.toString(), sort };
+    const base = { q, type, district, province, degree: degree?.toString(), university: university?.toString(), stage, sort };
     const isList = one(sp.view) === "list";
     const typeChips = [
       { value: "Private", label: "Private" },
       { value: "Public", label: "Public" },
+      { value: "Community", label: "Community" },
     ];
+    const stageOptions = SCHOOL_CATEGORIES.map((c) => ({ value: c.value, label: c.label }));
     return (
       <>
         <SectionHero section={section} count={result.total} countLabel={level === "School" ? "Schools" : "Colleges"} aside={
@@ -293,15 +301,27 @@ export default function SectionPage({ params, searchParams }: Props) {
             items={typeChips}
           />
           <div className="mt-3">
-            <ChipRow
-              dark
-              label="Degree"
-              pathname={`/${section}`}
-              param="degree"
-              active={degree?.toString()}
-              base={{ ...base, degree: undefined }}
-              items={degrees.slice(0, 10)}
-            />
+            {level === "School" ? (
+              <ChipRow
+                dark
+                label="Stage"
+                pathname={`/${section}`}
+                param="stage"
+                active={stage}
+                base={{ ...base, stage: undefined }}
+                items={stageOptions}
+              />
+            ) : (
+              <ChipRow
+                dark
+                label="Degree"
+                pathname={`/${section}`}
+                param="degree"
+                active={degree?.toString()}
+                base={{ ...base, degree: undefined }}
+                items={degrees.slice(0, 10)}
+              />
+            )}
           </div>
         </SectionHero>
         <div className="container py-8">
@@ -314,12 +334,20 @@ export default function SectionPage({ params, searchParams }: Props) {
           <FilterBar
             q={q}
             placeholder={`Search ${level === "School" ? "schools" : "colleges"} by name or city...`}
-            fields={[
-              { name: "type", label: "All types", value: type, options: typeChips },
-              { name: "district", label: "All districts", value: district, options: districts },
-              { name: "degree", label: "All degrees", value: degree?.toString(), options: degrees },
-              { name: "university", label: "All universities", value: university?.toString(), options: universities },
-            ]}
+            fields={
+              level === "School"
+                ? [
+                    { name: "type", label: "All types", value: type, options: typeChips },
+                    { name: "district", label: "All districts", value: district, options: districts },
+                    { name: "stage", label: "All stages", value: stage, options: stageOptions },
+                  ]
+                : [
+                    { name: "type", label: "All types", value: type, options: typeChips },
+                    { name: "district", label: "All districts", value: district, options: districts },
+                    { name: "degree", label: "All degrees", value: degree?.toString(), options: degrees },
+                    { name: "university", label: "All universities", value: university?.toString(), options: universities },
+                  ]
+            }
           />
           <div className="mt-8">
             {result.items.length === 0 ? (
@@ -339,7 +367,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                   image: institutionCover(c.name, inferInstitutionKind(c.levels, c.schoolCategories), c.featuredImg).src,
                   logo: resolveInstitutionLogo(c.slug, c.logo),
                   logoKind: inferInstitutionKind(c.levels, c.schoolCategories),
-                  badges: [c.instituteType ?? "", publicVerificationLabel(c.verificationStatus, c.isVerified)].filter(Boolean),
+                  badges: [isListingFeatured(c.slug) ? "Featured" : "", c.instituteType ?? "", publicVerificationLabel(c.verificationStatus, c.isVerified)].filter(Boolean),
                   meta: c.instituteType ?? undefined,
                 }))}
               />
@@ -358,7 +386,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                       title={c.name}
                       subtitle={placeLabel(c)}
                       body={excerpt(c.description, 120)}
-                      badges={[c.instituteType ?? "", publicVerificationLabel(c.verificationStatus, c.isVerified)].filter(Boolean)}
+                      badges={[isListingFeatured(c.slug) ? "Featured" : "", c.instituteType ?? "", publicVerificationLabel(c.verificationStatus, c.isVerified)].filter(Boolean)}
                       footer={
                         "score" in c
                           ? (c as { isScoreVerified?: boolean; score: number }).isScoreVerified
@@ -389,6 +417,8 @@ export default function SectionPage({ params, searchParams }: Props) {
               </Grid>
             )}
           </div>
+
+          <Pagination pathname={`/${section}`} params={{ ...base, view: isList ? "list" : undefined }} page={result.page} pages={result.pages} />
 
           <SeoCopy
             title={level === "School" ? "Choosing a +2 school in Nepal after SEE" : "How to choose the right college in Nepal"}
@@ -442,7 +472,6 @@ export default function SectionPage({ params, searchParams }: Props) {
                   ]
             }
           />
-          <Pagination pathname={`/${section}`} params={{ ...base, view: isList ? "list" : undefined }} page={result.page} pages={result.pages} />
         </div>
       </>
     );
@@ -451,9 +480,10 @@ export default function SectionPage({ params, searchParams }: Props) {
   /* ---------- Universities ---------- */
   if (section === "universities") {
     const type = one(sp.type) || undefined;
+    const province = one(sp.province) || undefined;
     const isList = one(sp.view) === "list";
     const sort = one(sp.sort) || undefined;
-    const result = listUniversities({ q, page, type, sort });
+    const result = listUniversities({ q, page, type, province, sort });
     const typeChips = [
       { value: "Public", label: "Public" },
       { value: "Private", label: "Private" },
@@ -461,16 +491,36 @@ export default function SectionPage({ params, searchParams }: Props) {
     return (
       <>
         <SectionHero section={section} count={result.total} countLabel="Universities" aside={<ViewToggle view={isList ? "list" : "grid"} />}>
-          <ChipRow dark label="Type" pathname="/universities" param="type" active={type} base={{ q, sort }} items={typeChips} />
+          <ChipRow dark label="Type" pathname="/universities" param="type" active={type} base={{ q, province, sort }} items={typeChips} />
         </SectionHero>
         <div className="container py-8">
           <div className="mb-5 empty:hidden">
             <AdSlot page="universities" position="listing-card" />
           </div>
-          <FilterBar q={q} placeholder="Search universities..." fields={[{ name: "type", label: "All types", value: type, options: typeChips }]} />
+          <FilterBar
+            q={q}
+            placeholder="Search universities or province..."
+            fields={[
+              { name: "type", label: "All types", value: type, options: typeChips },
+              {
+                name: "province",
+                label: "All provinces",
+                value: province,
+                options: [
+                  { value: "koshi", label: "Koshi Province" },
+                  { value: "madhesh", label: "Madhesh Province" },
+                  { value: "bagmati", label: "Bagmati Province" },
+                  { value: "gandaki", label: "Gandaki Province" },
+                  { value: "lumbini", label: "Lumbini Province" },
+                  { value: "karnali", label: "Karnali Province" },
+                  { value: "sudurpashchim", label: "Sudurpashchim Province" },
+                ],
+              },
+            ]}
+          />
           <div className="mt-8">
             {result.items.length === 0 ? (
-              <EmptyState title="No universities found" message="Try a different search term." />
+              <EmptyState title="No universities found" message="Try a different search term or clear your filters." href="/universities" linkLabel="Clear filters" />
             ) : isList ? (
               <ListRows
                 rows={result.items.map((u) => ({
@@ -481,7 +531,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                   image: institutionCover(u.fullname, "university", u.featuredImage).src,
                   logo: resolveInstitutionLogo(u.slug, u.logo),
                   logoKind: "university",
-                  badges: [u.typeOfInstitute ?? "", u.qsRanking ? `QS #${u.qsRanking}` : ""].filter(Boolean),
+                  badges: [isListingFeatured(u.slug) ? "Featured" : "", u.typeOfInstitute ?? "", publicVerificationLabel(u.verificationStatus), u.qsRanking ? `QS #${u.qsRanking}` : ""].filter(Boolean),
                   meta: u.typeOfInstitute ?? undefined,
                 }))}
               />
@@ -497,13 +547,15 @@ export default function SectionPage({ params, searchParams }: Props) {
                     title={u.fullname}
                     subtitle={placeLabel(u)}
                     body={excerpt(u.description, 130)}
-                    badges={[u.typeOfInstitute ?? "", u.qsRanking ? `QS #${u.qsRanking}` : ""].filter(Boolean)}
+                    badges={[isListingFeatured(u.slug) ? "Featured" : "", u.typeOfInstitute ?? "", publicVerificationLabel(u.verificationStatus), u.qsRanking ? `QS #${u.qsRanking}` : ""].filter(Boolean)}
                     index={i}
                   />
                 ))}
               </Grid>
             )}
           </div>
+
+          <Pagination pathname="/universities" params={{ q, type, province, sort, view: isList ? "list" : undefined }} page={result.page} pages={result.pages} />
 
           <SeoCopy
             title="Understanding universities and affiliations in Nepal"
@@ -527,7 +579,6 @@ export default function SectionPage({ params, searchParams }: Props) {
               { href: "/compare", label: "Compare colleges" },
             ]}
           />
-          <Pagination pathname="/universities" params={{ q, type, sort, view: isList ? "list" : undefined }} page={result.page} pages={result.pages} />
         </div>
       </>
     );
@@ -585,6 +636,8 @@ export default function SectionPage({ params, searchParams }: Props) {
             )}
           </div>
 
+          <Pagination pathname="/degree" params={{ q, discipline: discipline?.toString(), sort }} page={result.page} pages={result.pages} />
+
         <SeoCopy
           title="Bachelor's and master's degrees in Nepal, explained"
           paragraphs={[
@@ -608,7 +661,6 @@ export default function SectionPage({ params, searchParams }: Props) {
             { href: "/tools?tab=cost", label: "Estimate your total cost" },
           ]}
         />
-          <Pagination pathname="/degree" params={{ q, discipline: discipline?.toString(), sort }} page={result.page} pages={result.pages} />
         </div>
       </>
     );
@@ -799,13 +851,13 @@ export default function SectionPage({ params, searchParams }: Props) {
                     title={sc.name}
                     subtitle={sc.category}
                     body={excerpt(sc.description, 130)}
-                    footer={[sc.amount, sc.applicationDeadline ? `Deadline ${formatDate(sc.applicationDeadline) || sc.applicationDeadline}` : ""].filter(Boolean).join(" · ") || undefined}
+                    footer={[sc.amount, sc.applicationDeadline ? formatDateLabel(sc.applicationDeadline, "Deadline") : ""].filter(Boolean).join(" · ") || undefined}
                   />
                 ))}
               </Grid>
             )}
           </div>
-          <Pagination pathname="/scholarship" params={{ q, category }} page={result.page} pages={result.pages} />
+          <Pagination pathname="/scholarship" params={{ q, category, sort }} page={result.page} pages={result.pages} />
         </div>
       </>
     );
@@ -814,18 +866,20 @@ export default function SectionPage({ params, searchParams }: Props) {
   /* ---------- Consultancies ---------- */
   if (section === "consultancy") {
     const district = one(sp.district) || undefined;
-    const result = listConsultancies({ q, page, district });
+    const province = one(sp.province) || undefined;
+    const result = listConsultancies({ q, page, district, province });
     return (
       <>
         <SectionHero section={section} count={result.total} countLabel="Consultancies" />
         <div className="container py-8">
-          <div className="mb-5 empty:hidden">
+          <div className="mb-5 space-y-5">
+            <LocationFinder />
             <AdSlot page="consultancy" position="listing-card" />
           </div>
           <FilterBar q={q} placeholder="Search consultancies or destinations..." fields={[]} />
           <div className="mt-8">
             {result.items.length === 0 ? (
-              <EmptyState title="No consultancies found" message="Try a different search term." />
+              <EmptyState title="No consultancies found" message="Try a different search term or clear the location filter." href="/consultancy" linkLabel="Clear filters" />
             ) : (
               <Grid>
                 {result.items.map((c) => (
@@ -844,7 +898,7 @@ export default function SectionPage({ params, searchParams }: Props) {
               </Grid>
             )}
           </div>
-          <Pagination pathname="/consultancy" params={{ q }} page={result.page} pages={result.pages} />
+          <Pagination pathname="/consultancy" params={{ q, district, province }} page={result.page} pages={result.pages} />
         </div>
       </>
     );
@@ -871,7 +925,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                     title={c.title}
                     subtitle={c.courseType ?? c.institutionName ?? undefined}
                     body={excerpt(c.description, 120)}
-                    badges={[c.price ? `NPR ${c.price}` : "", c.duration ?? "", c.isPremium ? "Premium" : ""].filter(Boolean)}
+                    badges={[formatPriceLabel(c.price), c.duration ?? "", c.isPremium ? "Premium" : ""].filter(Boolean)}
                   />
                 ))}
               </Grid>
@@ -904,7 +958,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                     title={e.title}
                     subtitle={e.categoryName ?? undefined}
                     body={excerpt(e.description, 130)}
-                    badges={[e.levelName ?? "", e.examDate ? `Exam: ${formatDate(e.examDate) || e.examDate}` : ""].filter(Boolean)}
+                    badges={[e.levelName ?? "", e.examDate ? formatDateLabel(e.examDate, "Exam:") : ""].filter(Boolean)}
                     aspect="aspect-[16/7]"
                   />
                 ))}
@@ -925,18 +979,23 @@ export default function SectionPage({ params, searchParams }: Props) {
         <SectionHero section={section} count={result.total} countLabel="Openings" />
         <div className="container py-8">
           <FilterBar q={q} placeholder="Search vacancies..." fields={[]} />
-          <ul className="mt-8 space-y-4">
-            {result.items.length === 0 && <EmptyState title="No vacancies right now" message="Please check back later for new openings." />}
-            {result.items.map((v) => (
-              <li key={v.id}>
-                <Link href={`/vacancies/${v.slug}`} className="block rounded-[18px] border border-black/[0.07] bg-white p-5 transition-colors hover:bg-[#fbfbfd]">
-                  <p className="text-[12px] text-[#86868b]">{v.organization ?? "SARAS"}</p>
-                  <h3 className="mt-1 text-[17px] font-semibold tracking-[-0.015em] text-[#1d1d1f]">{v.title}</h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-[#86868b]">{excerpt(v.description, 200)}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {result.items.length === 0 ? (
+            <div className="mt-8">
+              <EmptyState title="No vacancies right now" message="Please check back later for new openings." />
+            </div>
+          ) : (
+            <ul className="mt-8 space-y-4">
+              {result.items.map((v) => (
+                <li key={v.id}>
+                  <Link href={`/vacancies/${v.slug}`} className="block rounded-[18px] border border-black/[0.07] bg-white p-5 transition-colors hover:bg-[#fbfbfd]">
+                    <p className="text-[12px] text-[#86868b]">{v.organization ?? "SARAS"}</p>
+                    <h3 className="mt-1 text-[17px] font-semibold tracking-[-0.015em] text-[#1d1d1f]">{v.title}</h3>
+                    <p className="mt-1 line-clamp-2 text-sm text-[#86868b]">{excerpt(v.description, 200)}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           <Pagination pathname="/vacancies" params={{ q }} page={result.page} pages={result.pages} />
         </div>
       </>
@@ -1091,11 +1150,11 @@ export default function SectionPage({ params, searchParams }: Props) {
     }));
     return (
       <>
-        <SectionHero section="faqs" />
+        <SectionHero section="faqs" faqs={faqs} />
         <div className="container max-w-3xl py-10">
           <div className="space-y-3">
-            {faqs.map((f) => (
-              <details key={f.question} className="group rounded-[14px] border border-black/[0.07] bg-white p-4">
+            {faqs.map((f, i) => (
+              <details key={`${f.question}-${i}`} className="group rounded-[14px] border border-black/[0.07] bg-white p-4">
                 <summary className="cursor-pointer list-none text-[16px] font-medium tracking-[-0.012em] text-[#16181d]">{f.question}</summary>
                 <SafeHtml html={f.answer} className="mt-3 text-sm" />
               </details>
@@ -1119,7 +1178,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                 <li key={e.id}>
                   <Link href={`/exams/${e.slug}`} className="flex items-center justify-between rounded-[14px] border border-black/[0.07] bg-white p-4 transition-colors hover:bg-[#fbfbfd]">
                     <span className="text-[15px] font-medium text-[#1d1d1f]">{e.title}</span>
-                    <span className="text-[12px] text-[#86868b]">{[e.openingDate && `Opens ${formatDate(e.openingDate) || e.openingDate}`, e.closingDate && `Closes ${formatDate(e.closingDate) || e.closingDate}`].filter(Boolean).join(" · ")}</span>
+                    <span className="shrink-0 text-[12px] text-[#86868b]">{[e.openingDate && formatDateLabel(e.openingDate, "Opens"), e.closingDate && formatDateLabel(e.closingDate, "Closes")].filter(Boolean).join(" · ") || (e.examDate ? formatDateLabel(e.examDate, "Exam") : "Date to be confirmed")}</span>
                   </Link>
                 </li>
               ))}
@@ -1144,23 +1203,27 @@ export default function SectionPage({ params, searchParams }: Props) {
 
   if (section === "career") {
     const jobs = listVacancies({ page: 1 });
+    const liveRoles = jobs.items.filter((v) => !isPreviewJob(v));
     return (
       <>
         <SectionHero section="career" />
         <div className="container grid grid-cols-1 gap-10 py-10 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <SectionTitle title="Open positions" />
-            <ul className="space-y-4">
-              {jobs.items.map((v) => (
-                <li key={v.id}>
-                  <Link href={`/vacancies/${v.slug}`} className="block rounded-[18px] border border-black/[0.07] bg-white p-5 hover:shadow-md">
-                    <h3 className="text-[16px] font-semibold tracking-[-0.012em] text-[#1d1d1f]">{v.title}</h3>
-                    <p className="mt-1 text-sm text-[#86868b]">{excerpt(v.description, 180)}</p>
-                  </Link>
-                </li>
-              ))}
-              {jobs.items.length === 0 && <EmptyState title="No open positions" message="Send us your CV and we will keep it on file." href="/contact" linkLabel="Contact us" />}
-            </ul>
+            {liveRoles.length === 0 ? (
+              <EmptyState title="No open positions right now" message="There are no confirmed open roles at SARAS at the moment. Send us a note and we will keep it on file, or browse the student jobs board." href="/jobs" linkLabel="View student jobs" />
+            ) : (
+              <ul className="space-y-4">
+                {liveRoles.map((v) => (
+                  <li key={v.id}>
+                    <Link href={`/vacancies/${v.slug}`} className="block rounded-[18px] border border-black/[0.07] bg-white p-5 hover:shadow-md">
+                      <h3 className="text-[16px] font-semibold tracking-[-0.012em] text-[#1d1d1f]">{v.title}</h3>
+                      <p className="mt-1 text-sm text-[#86868b]">{excerpt(v.description, 180)}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div>
             <ContactForm title="Apply or send your CV" subject="Career enquiry" />
@@ -1192,7 +1255,7 @@ export default function SectionPage({ params, searchParams }: Props) {
             </div>
           </div>
           <div className="lg:col-span-2">
-            <ContactForm subject={one(sp.subject) || undefined} title="Send us a message" />
+            <ContactForm key={one(sp.subject) || "default"} subject={one(sp.subject) || undefined} title="Send us a message" />
           </div>
         </div>
       </>

@@ -5,15 +5,17 @@ import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { PROVINCES, provinceOfDistrict } from "@/lib/nepal";
 import { loadData } from "@/lib/admin-store";
+import { useAdminSync } from "@/components/admin/ui";
 
 export function LocationFinder({ paramDistrict = "district" }: { paramDistrict?: string }) {
+  const version = useAdminSync();
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const district = sp.get(paramDistrict) ?? "";
   const province = PROVINCES.find((p) => p.slug === sp.get("province")) ?? provinceOfDistrict(district);
 
-  const localities = useMemo(() => loadData().localities.filter((l) => l.district === district), [district]);
+  const localities = useMemo(() => loadData().localities.filter((l) => l.district === district), [district, version]);
 
   const go = (next: { province?: string; district?: string }) => {
     const params = new URLSearchParams(sp.toString());

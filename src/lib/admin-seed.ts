@@ -234,6 +234,7 @@ function baseJobs(): Job[] {
     status: "published",
     review: "approved",
     sponsored: false,
+    isSample: row.slug.startsWith("preview-") || /sample listing/i.test(row.organization ?? ""),
     createdAt: row.createdAt?.toISOString() ?? "2026-08-04T00:00:00.000Z",
     updatedAt: "2026-08-04T00:00:00.000Z",
   }));
@@ -413,7 +414,10 @@ function baseCmsPages(): AdminCmsPage[] {
     subtitle: p.subtitle ?? "",
     heroImage: p.heroImage ?? "",
     heroImageAlt: p.heroImageAlt ?? "",
+    metaTitle: p.metaTitle ?? "",
     metaDescription: p.metaDescription ?? "",
+    keywords: [...(p.keywords ?? [])],
+    noIndex: Boolean(p.noIndex),
     blocks: [...p.blocks],
     status: (p.status as AdminCmsPage["status"]) || "published",
     updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : "2026-08-04T00:00:00.000Z",
@@ -480,11 +484,16 @@ export function emptyAdminData(): AdminData {
 /** Merges starter records safely without overwriting existing admin records or edits. */
 export function mergeAndMigrateAdminData(d: AdminData): AdminData {
   // Backfill starter organization records & upgrade missing relationship fields.
-  const baseBySlug = new Map(baseListings().map((r) => [r.slug, r]));
+  // Match by id OR slug so renaming a starter record's slug never resurrects a duplicate.
+  const starters = baseListings();
+  const baseById = new Map(starters.map((r) => [r.id, r]));
+  const baseBySlug = new Map(starters.map((r) => [r.slug, r]));
+  const existingIds = new Set<string>();
   const existingSlugs = new Set<string>();
   for (const row of d.listings) {
+    existingIds.add(row.id);
     existingSlugs.add(row.slug);
-    const seed = baseBySlug.get(row.slug);
+    const seed = baseById.get(row.id) ?? baseBySlug.get(row.slug);
     if (seed) {
       if (row.universityIds === undefined) row.universityIds = [...(seed.universityIds ?? [])];
       if (row.degreeIds === undefined) row.degreeIds = [...(seed.degreeIds ?? [])];
@@ -505,36 +514,45 @@ export function mergeAndMigrateAdminData(d: AdminData): AdminData {
     if (row.verification.sourceUrl === undefined) row.verification.sourceUrl = "";
     if (row.verification.lastReviewedAt === undefined) row.verification.lastReviewedAt = null;
   }
-  for (const seed of baseBySlug.values()) {
-    if (!existingSlugs.has(seed.slug)) d.listings.push(seed);
+  for (const seed of starters) {
+    if (!existingIds.has(seed.id) && !existingSlugs.has(seed.slug)) d.listings.push(seed);
   }
 
-  // Jobs
+  // Jobs (match by id or slug; backfill isSample on preview records)
+  const jobIds = new Set(d.jobs.map((r) => r.id));
   const jobSlugs = new Set(d.jobs.map((r) => r.slug));
-  for (const seed of baseJobs()) {
-    if (!jobSlugs.has(seed.slug)) d.jobs.push(seed);
+  for (const j of d.jobs) {
+    if (j.isSample === undefined) {
+      j.isSample = (j.slug ?? "").startsWith("preview-") || /sample listing/i.test(j.employerName ?? "");
+    }
+  }
+  if (!d.seededCatalog) {
+    for (const seed of baseJobs()) {
+      if (!jobIds.has(seed.id) && !jobSlugs.has(seed.slug)) d.jobs.push(seed);
+    }
   }
 
-  // Academic catalogue (seed only if empty so deliberate deletions aren't undone on reload)
-  if (!Array.isArray(d.disciplines) || d.disciplines.length === 0) d.disciplines = baseDisciplines();
-  if (!Array.isArray(d.degrees) || d.degrees.length === 0) d.degrees = baseDegrees();
-  if (!Array.isArray(d.programs) || d.programs.length === 0) d.programs = basePrograms();
+  // Academic catalogue & resources (seed on first run or missing arrays so deliberate deletions stay deleted)
+  const needsSeed = !d.seededCatalog;
+  if (!Array.isArray(d.disciplines) || (needsSeed && d.disciplines.length === 0)) d.disciplines = baseDisciplines();
+  if (!Array.isArray(d.degrees) || (needsSeed && d.degrees.length === 0)) d.degrees = baseDegrees();
+  if (!Array.isArray(d.programs) || (needsSeed && d.programs.length === 0)) d.programs = basePrograms();
 
-  // Academic resources
-  if (!Array.isArray(d.studyNotes) || d.studyNotes.length === 0) d.studyNotes = baseNotes();
-  if (!Array.isArray(d.examPapers) || d.examPapers.length === 0) d.examPapers = basePapers();
-  if (!Array.isArray(d.scholarships) || d.scholarships.length === 0) d.scholarships = baseScholarships();
-  if (!Array.isArray(d.exams) || d.exams.length === 0) d.exams = baseExams();
-  if (!Array.isArray(d.shortCourses) || d.shortCourses.length === 0) d.shortCourses = baseShortCourses();
-  if (!Array.isArray(d.subjects) || d.subjects.length === 0) {
+  if (!Array.isArray(d.studyNotes) || (needsSeed && d.studyNotes.length === 0)) d.studyNotes = baseNotes();
+  if (!Array.isArray(d.examPapers) || (needsSeed && d.examPapers.length === 0)) d.examPapers = basePapers();
+  if (!Array.isArray(d.scholarships) || (needsSeed && d.scholarships.length === 0)) d.scholarships = baseScholarships();
+  if (!Array.isArray(d.exams) || (needsSeed && d.exams.length === 0)) d.exams = baseExams();
+  if (!Array.isArray(d.shortCourses) || (needsSeed && d.shortCourses.length === 0)) d.shortCourses = baseShortCourses();
+  if (!Array.isArray(d.subjects) || (needsSeed && d.subjects.length === 0)) {
     d.subjects = [...new Set([...d.studyNotes.map((n) => n.subject), ...d.examPapers.map((p) => p.subject)].filter(Boolean))].sort();
   }
 
   // Website content
   if (!d.landingSections || typeof d.landingSections !== "object") d.landingSections = {};
-  if (!Array.isArray(d.faqs) || d.faqs.length === 0) d.faqs = baseFaqs();
-  if (!Array.isArray(d.cmsPages) || d.cmsPages.length === 0) d.cmsPages = baseCmsPages();
+  if (!Array.isArray(d.faqs) || (needsSeed && d.faqs.length === 0)) d.faqs = baseFaqs();
+  if (!Array.isArray(d.cmsPages) || (needsSeed && d.cmsPages.length === 0)) d.cmsPages = baseCmsPages();
   if (!Array.isArray(d.scores)) d.scores = [];
+  d.seededCatalog = true;
 
   // Advertising payments & reservations
   if (!Array.isArray(d.payments)) d.payments = [];

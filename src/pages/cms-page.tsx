@@ -5,7 +5,7 @@ import { CmsBlocks } from "@/components/cms-blocks";
 import { JsonLd } from "@/components/json-ld";
 import { Breadcrumbs } from "@/components/ui-extras";
 import { getCmsPage } from "@/lib/queries";
-import { breadcrumbJsonLd, canonical } from "@/lib/seo";
+import { breadcrumbJsonLd, canonical, canonicalImage } from "@/lib/seo";
 import { formatDate, imageSrc } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ export default function CmsPageView({ params }: Props) {
             headline: page.title,
             description: page.metaDescription || page.subtitle || page.title,
             url: canonical(`/p/${page.slug}`),
-            image: hero || undefined,
+            image: canonicalImage(hero),
             datePublished: page.publishedAt ? new Date(page.publishedAt).toISOString() : undefined,
             dateModified: new Date(page.updatedAt).toISOString(),
             author: { "@type": "Organization", name: "SARAS Editorial" },

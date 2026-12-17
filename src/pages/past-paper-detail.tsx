@@ -6,7 +6,7 @@ import { Breadcrumbs, StatusPill } from "@/components/ui-extras";
 import { SafeHtml } from "@/components/ui";
 import { getExamPaper, PAPER_KINDS } from "@/lib/queries";
 import { breadcrumbJsonLd, canonical } from "@/lib/seo";
-import { formatDate } from "@/lib/site";
+import { formatDate, safeHttpUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export default function PaperDetailPage({ params }: Props) {
     { label: "Paper type", value: PAPER_KINDS[paper.paperKind] ?? paper.paperKind },
     { label: "Examination year", value: `${paper.examYear}${paper.examYearBs ? ` (${paper.examYearBs})` : ""}` },
     { label: "Board / university", value: paper.boardOrBody },
-    { label: "Institution", value: paper.programName },
+    { label: "Programme", value: paper.programName && paper.programName !== paper.educationLevel ? paper.programName : null },
     { label: "Level", value: paper.educationLevel },
     { label: "Exam cycle", value: paper.examCycle },
     { label: "Semester", value: paper.semester },
@@ -86,7 +86,11 @@ export default function PaperDetailPage({ params }: Props) {
             {PAPER_KINDS[paper.paperKind] ?? paper.paperKind}
           </StatusPill>
           <StatusPill>{paper.examYear}</StatusPill>
-          {paper.authenticityVerified ? <StatusPill tone="good">Verified source</StatusPill> : <StatusPill tone="warn">Pending verification</StatusPill>}
+          {paper.paperKind === "past_paper" ? (
+            paper.authenticityVerified ? <StatusPill tone="good">Verified source</StatusPill> : <StatusPill tone="warn">Pending verification</StatusPill>
+          ) : (
+            <StatusPill>Practice only</StatusPill>
+          )}
         </div>
 
         <h1 className="font-display mt-3 text-[1.9rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[#16181d] md:text-[2.4rem]">
@@ -105,8 +109,8 @@ export default function PaperDetailPage({ params }: Props) {
           ))}
         </dl>
 
-        {paper.pdfUrl && (
-          <a href={paper.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-5 w-full">
+        {safeHttpUrl(paper.pdfUrl, { allowRelative: true }) && (
+          <a href={safeHttpUrl(paper.pdfUrl, { allowRelative: true })} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-5 w-full">
             Open paper (PDF)
           </a>
         )}
@@ -133,8 +137,8 @@ export default function PaperDetailPage({ params }: Props) {
             <div className="mt-3">
               <SafeHtml html={paper.solutionContent} />
             </div>
-            {paper.solutionPdfUrl && (
-              <a href={paper.solutionPdfUrl} target="_blank" rel="noopener noreferrer" className="link-arrow mt-3 inline-flex">
+            {safeHttpUrl(paper.solutionPdfUrl, { allowRelative: true }) && (
+              <a href={safeHttpUrl(paper.solutionPdfUrl, { allowRelative: true })} target="_blank" rel="noopener noreferrer" className="link-arrow mt-3 inline-flex">
                 Open solution PDF <span aria-hidden>›</span>
               </a>
             )}
@@ -147,19 +151,21 @@ export default function PaperDetailPage({ params }: Props) {
             <li>
               <span className="font-medium text-[#424245]">Source:</span> {paper.sourceName}
             </li>
-            {paper.sourceUrl && (
+            {safeHttpUrl(paper.sourceUrl) && (
               <li>
                 <span className="font-medium text-[#424245]">Official link:</span>{" "}
-                <a href={paper.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                <a href={safeHttpUrl(paper.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
                   View source
                 </a>
               </li>
             )}
             <li>
               <span className="font-medium text-[#424245]">Authenticity:</span>{" "}
-              {paper.authenticityVerified
-                ? `Verified${paper.verifiedAt ? ` on ${formatDate(paper.verifiedAt)}` : ""}`
-                : "Pending verification"}
+              {paper.paperKind !== "past_paper"
+                ? "Original practice set — not a historical past examination paper"
+                : paper.authenticityVerified
+                  ? `Verified${paper.verifiedAt ? ` on ${formatDate(paper.verifiedAt)}` : ""}`
+                  : "Pending verification"}
             </li>
             {paper.verificationNote && (
               <li>

@@ -62,6 +62,7 @@ import {
   type VerificationStatus,
 } from "@/lib/admin-types";
 import { SCORE_CRITERIA } from "@/lib/scoring";
+import { excerpt, safeHttpUrl } from "@/lib/site";
 
 export * from "@/lib/admin-types";
 
@@ -86,7 +87,22 @@ export const LIMITS = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HTTP_RE = /^https?:\/\//i;
+const HTTPS_RE = /^https:\/\//i;
 const PHONE_RE = /^[+0-9 ()-]{6,20}$/;
+
+function isValidResourceUrl(raw: string | undefined): boolean {
+  if (!raw || !raw.trim()) return true;
+  return Boolean(safeHttpUrl(raw.trim(), { allowRelative: true }));
+}
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const len = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
 
 const nowIso = () => new Date().toISOString();
 export const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -100,7 +116,12 @@ export function slugify(text: string): string {
     .slice(0, 80);
 }
 
-const uid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+const uid = (prefix: string) => {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${prefix}_${rand}${Date.now().toString(36)}`;
+};
 
 function overlaps(a: { startDate: string; endDate: string }, b: { startDate: string; endDate: string }): boolean {
   return a.startDate <= b.endDate && b.startDate <= a.endDate;
@@ -176,6 +197,9 @@ function persist(): void {
 }
 
 function commit(mutator: (d: AdminData) => void): void {
+  if (!getSession()) {
+    throw new Error("Please sign in as Super Admin to make changes.");
+  }
   const d = loadData();
   const snapshot = JSON.stringify(d);
   try {
@@ -200,13 +224,26 @@ function attempt(fn: () => string | number | void): Result {
   }
 }
 
-export function exportAdminBackup(): string {
+export function exportAdminBackup(opts?: { includePersonalData?: boolean }): string {
   const d = loadData();
+  const includePii = opts?.includePersonalData !== false;
+  const payload: AdminData = includePii
+    ? d
+    : {
+        ...d,
+        enquiries: [],
+        payments: d.payments.map((p) => ({ ...p, paymentProofUrl: null, adminNotes: "" })),
+        advertisers: d.advertisers.map((a) => ({ ...a, email: "", phone: "", contactName: "", notes: "" })),
+        audit: [],
+      };
   return JSON.stringify(
     {
       exportedAt: nowIso(),
-      schemaNote: "SARAS browser-prototype backup. Excludes authentication credentials and password hashes.",
-      data: d,
+      includesPersonalData: includePii,
+      schemaNote: includePii
+        ? "SARAS browser-prototype full backup. Excludes authentication credentials and password hashes. Contains private enquiries and payment proofs — store securely."
+        : "SARAS browser-prototype catalogue backup. Excludes authentication credentials, password hashes, enquiries, payment proof images, advertiser contacts, and audit logs.",
+      data: payload,
     },
     null,
     2,
@@ -228,7 +265,7 @@ function audit(d: AdminData, action: string, entity: string, summary: string): v
 /* ------------------------------------------------------------------ */
 /* Super Admin authentication (browser prototype only)                  */
 /* ------------------------------------------------------------------ */
-type AuthRecord = { email: string; salt: string; hash: string; iter: number; createdAt: string; failed: number; lockedUntil: number };
+type AuthRecord = { email: string; salt: string; hash: string; iter: number; createdAt: string; failed: number; lockedUntil: number; sessionToken?: string | null };
 
 function b64(bytes: ArrayBuffer | Uint8Array): string {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -292,7 +329,7 @@ export async function login(email: string, password: string): Promise<{ ok: bool
   }
   const e = email.trim().toLowerCase();
   const hash = await deriveHash(password, unb64(rec.salt), rec.iter);
-  const match = e === rec.email && hash === rec.hash;
+  const match = timingSafeEqualStr(e, rec.email) && timingSafeEqualStr(hash, rec.hash);
   if (!match) {
     rec.failed += 1;
     if (rec.failed >= LOCK_AFTER) {
@@ -319,21 +356,31 @@ export async function login(email: string, password: string): Promise<{ ok: bool
 export async function changePassword(current: string, next: string): Promise<{ ok: boolean; error?: string }> {
   const rec = readAuth();
   if (!rec) return { ok: false, error: "No account." };
+  if (!getSession()) return { ok: false, error: "Please sign in first." };
   const hash = await deriveHash(current, unb64(rec.salt), rec.iter);
-  if (hash !== rec.hash) return { ok: false, error: "Current password is incorrect." };
+  if (!timingSafeEqualStr(hash, rec.hash)) return { ok: false, error: "Current password is incorrect." };
   const weak = validatePasswordStrength(next);
   if (weak) return { ok: false, error: weak };
   const salt = crypto.getRandomValues(new Uint8Array(16));
+  const nextToken = b64(crypto.getRandomValues(new Uint8Array(32)));
   rec.salt = b64(salt);
   rec.hash = await deriveHash(next, salt, PBKDF2_ITER);
   rec.iter = PBKDF2_ITER;
+  rec.sessionToken = nextToken;
   localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email: rec.email, token: nextToken, expires: Date.now() + SESSION_MS }));
   commit((d) => audit(d, "password.changed", "auth", "Super Admin password changed"));
   return { ok: true };
 }
 
 function startSession(email: string) {
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email, expires: Date.now() + SESSION_MS }));
+  const token = b64(crypto.getRandomValues(new Uint8Array(32)));
+  const rec = readAuth();
+  if (rec) {
+    rec.sessionToken = token;
+    localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
+  }
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email, token, expires: Date.now() + SESSION_MS }));
   const d = loadData();
   audit(d, "login", "auth", "Super Admin signed in");
   try {
@@ -348,12 +395,22 @@ export function getSession(): { email: string; expires: number } | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as { email: string; expires: number };
-    if (!s.email || s.expires < Date.now()) {
+    const rec = readAuth();
+    if (!rec || !rec.sessionToken) return null;
+    const s = JSON.parse(raw) as { email?: unknown; token?: unknown; expires?: unknown };
+    if (
+      typeof s.email !== "string" ||
+      typeof s.token !== "string" ||
+      typeof s.expires !== "number" ||
+      !Number.isFinite(s.expires) ||
+      s.expires < Date.now() ||
+      !timingSafeEqualStr(s.email, rec.email) ||
+      !timingSafeEqualStr(s.token, rec.sessionToken)
+    ) {
       sessionStorage.removeItem(SESSION_KEY);
       return null;
     }
-    return s;
+    return { email: s.email, expires: s.expires };
   } catch {
     return null;
   }
@@ -366,6 +423,15 @@ export function logout(): void {
     persist();
   } catch {
     /* ignore */
+  }
+  const rec = readAuth();
+  if (rec) {
+    rec.sessionToken = null;
+    try {
+      localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
+    } catch {
+      /* ignore */
+    }
   }
   sessionStorage.removeItem(SESSION_KEY);
   notify();
@@ -387,10 +453,20 @@ export function listListings(): Listing[] {
   return loadData().listings;
 }
 
+function starterNumericId(id: string, prefix: string): number | null {
+  if (!id.startsWith(prefix)) return null;
+  const n = Number.parseInt(id.slice(prefix.length), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export function publicIdForListing(l: Listing): number {
-  if (l.kind === "university") return BASE_UNIVERSITIES.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
-  if (l.kind === "consultancy") return BASE_CONSULTANCIES.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
-  return BASE_INSTITUTIONS.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
+  if (l.kind === "university") {
+    return starterNumericId(l.id, "starter-university-") ?? BASE_UNIVERSITIES.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
+  }
+  if (l.kind === "consultancy") {
+    return starterNumericId(l.id, "starter-consultancy-") ?? BASE_CONSULTANCIES.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
+  }
+  return starterNumericId(l.id, "starter-org-") ?? BASE_INSTITUTIONS.find((r) => r.slug === l.slug)?.id ?? 100000 + l.num;
 }
 
 function uniqueSlug(d: AdminData, base: string, selfId?: string): string {
@@ -411,7 +487,10 @@ function validateListing(input: ListingInput): string | null {
   if (input.website && !HTTP_RE.test(input.website)) return "Website must start with https:// or http://.";
   if (input.mapUrl && !HTTP_RE.test(input.mapUrl)) return "Map link must start with https://.";
   if (input.email && !EMAIL_RE.test(input.email)) return "Enter a valid email address.";
-  if (input.establishedYear !== null && (input.establishedYear < 1800 || input.establishedYear > new Date().getFullYear())) {
+  if (
+    input.establishedYear !== null &&
+    (!Number.isInteger(input.establishedYear) || input.establishedYear < 1800 || input.establishedYear > new Date().getFullYear())
+  ) {
     return "Established year is out of range.";
   }
   for (const p of input.phones) if (p && !PHONE_RE.test(p)) return `Phone number "${p}" is not valid.`;
@@ -892,7 +971,8 @@ export function setSubjects(items: string[]): Result {
 export function saveStudyNote(id: number | null, input: Omit<AdminStudyNote, "id" | "slug" | "updatedAt" | "isVerified"> & { slug?: string }): Result {
   if (!input.title.trim()) return { ok: false, error: "Note title is required." };
   if (!input.subject.trim()) return { ok: false, error: "Subject is required." };
-  if (input.sourceUrl && !HTTP_RE.test(input.sourceUrl)) return { ok: false, error: "Source URL must start with https://." };
+  if (input.sourceUrl && !HTTP_RE.test(input.sourceUrl)) return { ok: false, error: "Source URL must start with https:// or http://." };
+  if (!isValidResourceUrl(input.pdfUrl)) return { ok: false, error: "PDF URL must be a valid https:// link or local / path." };
   if (input.status === "published") {
     if (!input.sourceReference.trim()) return { ok: false, error: "A curriculum or source reference is required before publishing." };
     if (input.reviewStatus === "draft") return { ok: false, error: "Set review status to 'Pending review' or 'Reviewed' before publishing." };
@@ -900,7 +980,8 @@ export function saveStudyNote(id: number | null, input: Omit<AdminStudyNote, "id
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.title) || "note";
+      const existing = id !== null ? d.studyNotes.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "note" : existing?.slug ?? (slugify(input.title) || "note");
       if (d.studyNotes.some((x) => x.slug === slug && x.id !== id)) throw new Error("A note with this slug already exists.");
       const isVerified = input.reviewStatus === "reviewed";
       const record: Omit<AdminStudyNote, "id"> = {
@@ -935,7 +1016,9 @@ export function saveExamPaper(id: number | null, input: Omit<AdminExamPaper, "id
   if (!input.subject.trim()) return { ok: false, error: "Subject is required." };
   if (!input.examYear || input.examYear < 1990 || input.examYear > 2100) return { ok: false, error: "Enter a valid examination year (AD)." };
   if (!input.sourceName.trim()) return { ok: false, error: "Source name is required for every examination paper or model set." };
-  if (input.sourceUrl && !HTTP_RE.test(input.sourceUrl)) return { ok: false, error: "Source URL must start with https://." };
+  if (input.sourceUrl && !HTTP_RE.test(input.sourceUrl)) return { ok: false, error: "Source URL must start with https:// or http://." };
+  if (!isValidResourceUrl(input.pdfUrl)) return { ok: false, error: "Paper PDF URL must be a valid https:// link or local / path." };
+  if (!isValidResourceUrl(input.solutionPdfUrl)) return { ok: false, error: "Solution PDF URL must be a valid https:// link or local / path." };
   if (input.paperKind === "past_paper" && input.status === "published") {
     if (!input.authenticityVerified) {
       return { ok: false, error: "Authentic past examination papers cannot be published until authenticity is explicitly confirmed." };
@@ -947,7 +1030,8 @@ export function saveExamPaper(id: number | null, input: Omit<AdminExamPaper, "id
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.title) || "paper";
+      const existing = id !== null ? d.examPapers.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "paper" : existing?.slug ?? (slugify(input.title) || "paper");
       if (d.examPapers.some((x) => x.slug === slug && x.id !== id)) throw new Error("A paper with this slug already exists.");
       const authenticityVerified = input.paperKind === "past_paper" ? Boolean(input.authenticityVerified) : false;
       const record: Omit<AdminExamPaper, "id"> = {
@@ -987,7 +1071,8 @@ export function saveScholarship(id: number | null, input: Omit<AdminScholarship,
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.name) || "scholarship";
+      const existing = id !== null ? d.scholarships.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "scholarship" : existing?.slug ?? (slugify(input.name) || "scholarship");
       if (d.scholarships.some((x) => x.slug === slug && x.id !== id)) throw new Error("A scholarship with this slug already exists.");
       if (id !== null) {
         const cur = d.scholarships.find((x) => x.id === id);
@@ -1014,7 +1099,8 @@ export function saveExam(id: number | null, input: Omit<AdminExam, "id" | "slug"
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.title) || "exam";
+      const existing = id !== null ? d.exams.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "exam" : existing?.slug ?? (slugify(input.title) || "exam");
       if (d.exams.some((x) => x.slug === slug && x.id !== id)) throw new Error("An examination with this slug already exists.");
       if (id !== null) {
         const cur = d.exams.find((x) => x.id === id);
@@ -1033,13 +1119,19 @@ export function saveExam(id: number | null, input: Omit<AdminExam, "id" | "slug"
 
 export function saveShortCourse(id: number | null, input: Omit<AdminShortCourse, "id" | "slug"> & { slug?: string }): Result {
   if (!input.title.trim()) return { ok: false, error: "Course title is required." };
-  if (input.status === "published" && !input.sourceReference.trim()) {
-    return { ok: false, error: "Record a provider or editorial source before publishing a short course." };
+  if (input.status === "published") {
+    if (!input.sourceReference.trim()) {
+      return { ok: false, error: "Record a provider or editorial source before publishing a short course." };
+    }
+    if (input.reviewStatus === "draft") {
+      return { ok: false, error: "Set review status to 'Pending review' or 'Reviewed' before publishing." };
+    }
   }
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.title) || "course";
+      const existing = id !== null ? d.shortCourses.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "course" : existing?.slug ?? (slugify(input.title) || "course");
       if (d.shortCourses.some((x) => x.slug === slug && x.id !== id)) throw new Error("A short course with this slug already exists.");
       if (id !== null) {
         const cur = d.shortCourses.find((x) => x.id === id);
@@ -1083,7 +1175,8 @@ export function saveCmsPage(id: number | null, input: Omit<AdminCmsPage, "id" | 
   return attempt(() => {
     let outId = id ?? 0;
     commit((d) => {
-      const slug = slugify(input.slug || input.title) || "page";
+      const existing = id !== null ? d.cmsPages.find((x) => x.id === id) : undefined;
+      const slug = input.slug ? slugify(input.slug) || "page" : existing?.slug ?? (slugify(input.title) || "page");
       if (d.cmsPages.some((x) => x.slug === slug && x.id !== id)) throw new Error("A CMS page with this slug already exists.");
       if (id !== null) {
         const cur = d.cmsPages.find((x) => x.id === id);
@@ -1105,9 +1198,79 @@ export function saveCmsPage(id: number | null, input: Omit<AdminCmsPage, "id" | 
 /* ------------------------------------------------------------------ */
 export type JobInput = Omit<Job, "id" | "num" | "slug" | "createdAt" | "updatedAt" | "review"> & { slug?: string };
 
+export function deleteResource(kind: "note" | "paper" | "scholarship" | "exam" | "shortCourse" | "cmsPage", id: number): Result {
+  return attempt(() =>
+    commit((d) => {
+      let label = `#${id}`;
+      if (kind === "note") {
+        const cur = d.studyNotes.find((x) => x.id === id);
+        if (!cur) throw new Error("Note not found.");
+        label = cur.title;
+        d.studyNotes = d.studyNotes.filter((x) => x.id !== id);
+      } else if (kind === "paper") {
+        const cur = d.examPapers.find((x) => x.id === id);
+        if (!cur) throw new Error("Paper not found.");
+        label = cur.title;
+        d.examPapers = d.examPapers.filter((x) => x.id !== id);
+      } else if (kind === "scholarship") {
+        const cur = d.scholarships.find((x) => x.id === id);
+        if (!cur) throw new Error("Scholarship not found.");
+        label = cur.name;
+        d.scholarships = d.scholarships.filter((x) => x.id !== id);
+      } else if (kind === "exam") {
+        const cur = d.exams.find((x) => x.id === id);
+        if (!cur) throw new Error("Examination not found.");
+        label = cur.title;
+        d.exams = d.exams.filter((x) => x.id !== id);
+      } else if (kind === "shortCourse") {
+        const cur = d.shortCourses.find((x) => x.id === id);
+        if (!cur) throw new Error("Short course not found.");
+        label = cur.title;
+        d.shortCourses = d.shortCourses.filter((x) => x.id !== id);
+      } else {
+        const cur = d.cmsPages.find((x) => x.id === id);
+        if (!cur) throw new Error("Page not found.");
+        label = cur.title;
+        d.cmsPages = d.cmsPages.filter((x) => x.id !== id);
+      }
+      audit(d, `${kind}.deleted`, kind === "cmsPage" ? "content" : "resource", label);
+    }),
+  );
+}
+
+export function getJobMeta(slug: string) {
+  const j = loadData().jobs.find((x) => x.slug === slug);
+  if (!j) return null;
+  return {
+    sponsored: Boolean(j.sponsored),
+    isSample: Boolean(j.isSample),
+    applyUrl: j.applyUrl || "",
+    applyEmail: j.applyEmail || "",
+    experience: j.experience || "",
+  };
+}
+
+export function getResourceSourceMeta(kind: "scholarship" | "exam" | "shortCourse", slug: string) {
+  const d = loadData();
+  if (kind === "scholarship") {
+    const r = d.scholarships.find((x) => x.slug === slug);
+    return r ? { sourceReference: r.sourceReference, sourceUrl: r.sourceUrl, reviewStatus: r.reviewStatus } : null;
+  }
+  if (kind === "exam") {
+    const r = d.exams.find((x) => x.slug === slug);
+    return r ? { sourceReference: r.sourceReference, sourceUrl: r.sourceUrl, reviewStatus: r.reviewStatus } : null;
+  }
+  const r = d.shortCourses.find((x) => x.slug === slug);
+  return r ? { sourceReference: r.sourceReference, sourceUrl: "", reviewStatus: r.reviewStatus } : null;
+}
+
+export function isListingFeatured(slug: string): boolean {
+  return Boolean(loadData().listings.find((x) => x.slug === slug)?.featured);
+}
+
 export function saveJob(id: string | null, input: JobInput): { ok: boolean; error?: string } {
   if (!input.title.trim()) return { ok: false, error: "Job title is required." };
-  if (input.applyUrl && !HTTP_RE.test(input.applyUrl)) return { ok: false, error: "Application link must start with https://." };
+  if (input.applyUrl && !HTTPS_RE.test(input.applyUrl)) return { ok: false, error: "Application link must start with https://." };
   if (input.applyEmail && !EMAIL_RE.test(input.applyEmail)) return { ok: false, error: "Application email is not valid." };
   if (input.deadline && !DATE_RE.test(input.deadline)) return { ok: false, error: "Deadline must be a valid date." };
   try {
@@ -1116,7 +1279,8 @@ export function saveJob(id: string | null, input: JobInput): { ok: boolean; erro
       if (id) {
         const cur = d.jobs.find((j) => j.id === id);
         if (!cur) throw new Error("Job not found.");
-        Object.assign(cur, input, { updatedAt: now, review: "pending" as const });
+        const slug = input.slug ? uniqueSlug(d, input.slug, id) : cur.slug;
+        Object.assign(cur, input, { slug, updatedAt: now, review: "pending" as const });
         audit(d, "job.updated", "job", cur.title);
       } else {
         d.jobs.unshift({
@@ -1237,6 +1401,17 @@ export function updateEnquiry(id: string, patch: Partial<Pick<Enquiry, "status" 
   );
 }
 
+export function deleteEnquiry(id: string): Result {
+  return attempt(() =>
+    commit((d) => {
+      const idx = d.enquiries.findIndex((x) => x.id === id);
+      if (idx < 0) throw new Error("Enquiry not found.");
+      d.enquiries.splice(idx, 1);
+      audit(d, "enquiry.deleted", "enquiry", `Deleted enquiry ${id} (retention/privacy)`);
+    }),
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Advertising, reservations & manual payments (Phase 3)                */
 /* ------------------------------------------------------------------ */
@@ -1353,8 +1528,11 @@ function validateCampaign(input: CampaignInput): string | null {
   if (!input.placementId) return "Choose a placement.";
   if (!DATE_RE.test(input.startDate) || !DATE_RE.test(input.endDate)) return "Enter valid start and end dates.";
   if (input.endDate < input.startDate) return "End date must be after the start date.";
-  if (input.price < 0) return "Price cannot be negative.";
-  if (input.targetUrl && !HTTP_RE.test(input.targetUrl)) return "Target link must start with https://.";
+  if (!Number.isFinite(input.price) || input.price < 0) return "Price cannot be negative.";
+  if (input.impressionLimit !== null && (!Number.isFinite(input.impressionLimit) || input.impressionLimit < 1)) {
+    return "Impression limit must be at least 1.";
+  }
+  if (input.targetUrl && !HTTP_RE.test(input.targetUrl)) return "Target link must start with https:// or http://.";
   if (!input.creative) return "Upload the advertisement creative before submitting.";
   return null;
 }
@@ -1372,8 +1550,46 @@ export function saveCampaign(id: string | null, input: CampaignInput): { ok: boo
       if (id) {
         const c = d.campaigns.find((x) => x.id === id);
         if (!c) throw new Error("Campaign not found.");
+        if (c.cancelled) throw new Error("Cancelled campaigns cannot be edited.");
         if (c.approval === "approved") throw new Error("Approved campaigns cannot be edited. Pause or cancel them instead.");
-        Object.assign(c, input, { paymentStatus: c.price > 0 && paymentStatus === "confirmed" ? c.paymentStatus : paymentStatus, updatedAt: now });
+        const nextPayStatus: PaymentStatus =
+          input.price > 0 && paymentStatus === "confirmed" && c.paymentStatus !== "confirmed"
+            ? (c.paymentStatus === "refunded" ? "unpaid" : c.paymentStatus)
+            : paymentStatus;
+        Object.assign(c, input, { paymentStatus: nextPayStatus, updatedAt: now });
+        const adv = d.advertisers.find((a) => a.id === input.advertiserId);
+        const pk = d.packages.find((p) => p.id === input.packageId);
+        const existingPay = d.payments.find((p) => p.campaignId === c.id);
+        if (existingPay && existingPay.status !== "confirmed" && existingPay.status !== "refunded") {
+          existingPay.agreedPrice = input.price;
+          existingPay.campaignName = input.name.trim();
+          existingPay.advertiserId = input.advertiserId;
+          existingPay.advertiserName = adv?.company ?? "—";
+          existingPay.packageName = pk?.name ?? "Custom / negotiated";
+          existingPay.updatedAt = now;
+        } else if (!existingPay && input.price > 0) {
+          d.payments.unshift({
+            id: uid("pay"),
+            campaignId: c.id,
+            advertiserId: input.advertiserId,
+            advertiserName: adv?.company ?? "—",
+            campaignName: input.name.trim(),
+            packageName: pk?.name ?? "Custom / negotiated",
+            agreedPrice: input.price,
+            paymentMethod: "",
+            transactionRef: input.paymentNote.trim(),
+            paymentDate: null,
+            paymentProofName: "",
+            paymentProofUrl: null,
+            status: nextPayStatus,
+            receiptNumber: "",
+            adminNotes: "",
+            verifiedAt: null,
+            verifiedBy: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
         c.history.unshift({ at: now, actor: currentActor(), action: "edited", note: "Campaign details updated" });
         audit(d, "campaign.updated", "campaign", c.name);
       } else {
@@ -1437,15 +1653,17 @@ function exclusiveConflict(
 ): string | null {
   const pl = d.placements.find((p) => p.id === placementId);
   const exclusive = Boolean(pl?.exclusive || opts.isExclusiveBooking);
+  const pkgExclusive = (pkgId: string | null) => Boolean(pkgId && d.packages.find((pk) => pk.id === pkgId)?.exclusive);
   const otherCampaign = d.campaigns.find(
     (o) =>
       o.id !== opts.ignoreCampaignId &&
       o.placementId === placementId &&
       o.approval === "approved" &&
       !o.cancelled &&
-      overlaps(o, range),
+      overlaps(o, range) &&
+      (exclusive || pkgExclusive(o.packageId)),
   );
-  if (exclusive && otherCampaign) {
+  if (otherCampaign) {
     return `Conflicts with campaign "${otherCampaign.name}" in the same placement for overlapping dates.`;
   }
   const otherRes = d.reservations.find(
@@ -1474,6 +1692,9 @@ export function transitionCampaign(
       if (!c) throw new Error("Campaign not found.");
       const now = nowIso();
       const log = (text: string) => c.history.unshift({ at: now, actor: currentActor(), action, note: text });
+      if (c.cancelled && action !== "markRefunded") {
+        throw new Error("Cancelled campaigns cannot be modified or reactivated.");
+      }
       switch (action) {
         case "submit":
           if (c.approval !== "draft" && c.approval !== "rejected") throw new Error("Only drafts can be submitted.");
@@ -1483,7 +1704,8 @@ export function transitionCampaign(
           break;
         case "approve": {
           if (c.approval !== "submitted" && c.approval !== "pending") throw new Error("Only submitted campaigns can be approved.");
-          const clash = exclusiveConflict(d, c.placementId, c, { ignoreCampaignId: c.id, advertiserId: c.advertiserId });
+          const isPkgExcl = Boolean(c.packageId && d.packages.find((pk) => pk.id === c.packageId)?.exclusive);
+          const clash = exclusiveConflict(d, c.placementId, c, { ignoreCampaignId: c.id, advertiserId: c.advertiserId, isExclusiveBooking: isPkgExcl });
           if (clash) throw new Error(clash);
           const adv = d.advertisers.find((a) => a.id === c.advertiserId);
           if (adv && !adv.active) throw new Error("The advertiser is inactive.");
@@ -1519,8 +1741,12 @@ export function transitionCampaign(
           c.paymentNote = ref;
           const existingPay = d.payments.find((p) => p.campaignId === c.id);
           if (existingPay) {
+            if (existingPay.status === "refunded") throw new Error("Refunded payments cannot be re-confirmed. Record a new payment instead.");
             existingPay.status = "confirmed";
             existingPay.transactionRef = existingPay.transactionRef || ref;
+            existingPay.paymentMethod = existingPay.paymentMethod || "Manual confirmation";
+            existingPay.paymentDate = existingPay.paymentDate || todayStr();
+            existingPay.adminNotes = existingPay.adminNotes || `Confirmed manually (${ref})`;
             existingPay.verifiedAt = now;
             existingPay.verifiedBy = currentActor();
             existingPay.updatedAt = now;
@@ -1578,8 +1804,12 @@ export function transitionCampaign(
 export function renewCampaign(id: string, days: number, startDate: string): { ok: boolean; error?: string; id?: string } {
   const src = loadData().campaigns.find((c) => c.id === id);
   if (!src) return { ok: false, error: "Campaign not found." };
+  if (!DATE_RE.test(startDate)) return { ok: false, error: "Enter a valid start date." };
+  const cleanDays = Math.floor(days);
+  if (!Number.isFinite(cleanDays) || cleanDays < 1 || cleanDays > 730) return { ok: false, error: "Renewal duration must be between 1 and 730 days." };
   const end = new Date(`${startDate}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + days);
+  if (Number.isNaN(end.getTime())) return { ok: false, error: "Enter a valid start date." };
+  end.setUTCDate(end.getUTCDate() + cleanDays);
   const endDate = end.toISOString().slice(0, 10);
   return saveCampaign(null, {
     advertiserId: src.advertiserId,
@@ -1701,6 +1931,7 @@ export function verifyPayment(
     commit((d) => {
       const p = d.payments.find((x) => x.id === paymentId);
       if (!p) throw new Error("Payment record not found.");
+      if (p.status === "refunded") throw new Error("Refunded payment records are final and cannot be changed.");
       const c = d.campaigns.find((x) => x.id === p.campaignId);
       const ref = (details.transactionRef ?? p.transactionRef).trim();
       const receipt = (details.receiptNumber ?? p.receiptNumber).trim();
@@ -1927,7 +2158,7 @@ export function campaignAnalytics() {
     rows,
     total: d.campaigns.length,
     active: rows.filter((r) => r.status === "active").length,
-    pendingApproval: d.campaigns.filter((c) => c.approval === "submitted" || c.approval === "pending").length,
+    pendingApproval: d.campaigns.filter((c) => !c.cancelled && (c.approval === "submitted" || c.approval === "pending")).length,
     pendingPayment: rows.filter((r) => r.status === "pending_payment").length,
     impressions,
     clicks,
@@ -1946,8 +2177,13 @@ export function businessReport() {
   const occupiedSlots = cal.reduce((n, row) => n + row.occupiedSlots, 0);
   const availableSlots = cal.reduce((n, row) => n + row.availableSlots, 0);
   const activeReservations = d.reservations.filter((r) => r.status === "reserved" && r.endDate >= today).length;
+  const campById = new Map(d.campaigns.map((c) => [c.id, c]));
   const confirmedPayments = d.payments.filter((p) => p.status === "confirmed");
-  const outstandingPayments = d.payments.filter((p) => p.status === "unpaid" || p.status === "proof_submitted" || p.status === "under_review");
+  const outstandingPayments = d.payments.filter((p) => {
+    if (p.status !== "unpaid" && p.status !== "proof_submitted" && p.status !== "under_review") return false;
+    const camp = campById.get(p.campaignId);
+    return !camp || (!camp.cancelled && camp.approval !== "rejected");
+  });
   const refundedPayments = d.payments.filter((p) => p.status === "refunded");
 
   return {
@@ -2038,7 +2274,8 @@ export function syncPublicStore(): void {
   const universityRows: UniversityRow[] = visible
     .filter((l) => l.kind === "university")
     .map((l, i) => {
-      const base = BASE_UNIVERSITIES.find((row) => row.slug === l.slug);
+      const baseId = starterNumericId(l.id, "starter-university-");
+      const base = (baseId ? BASE_UNIVERSITIES.find((row) => row.id === baseId) : undefined) ?? BASE_UNIVERSITIES.find((row) => row.slug === l.slug);
       return {
         ...(base ?? {
           id: 100000 + l.num,
@@ -2074,7 +2311,14 @@ export function syncPublicStore(): void {
         logo: l.logo,
         featuredImage: l.image,
         logoVerified: listingIsVerified(l, today),
-        contact: l.website || l.email || l.phones.length ? { website: l.website || undefined, email: l.email || undefined, phone: l.phones.join(", ") || undefined } : (base?.contact ?? null),
+        contact:
+          l.website || l.email || l.phones.length
+            ? {
+                website_url: l.website || undefined,
+                email: l.email || undefined,
+                phone_number: l.phones.filter(Boolean).join(", ") || undefined,
+              }
+            : (base?.contact ?? null),
         verificationStatus: publicVerificationStatus(l, today),
         verifiedAt: l.verification.verifiedAt ? new Date(l.verification.verifiedAt) : null,
         sourceUrl: l.verification.sourceUrl || null,
@@ -2100,7 +2344,7 @@ export function syncPublicStore(): void {
     deliveryType: p.deliveryType || null,
     deliveryMode: p.deliveryMode || null,
     careers: p.careers || null,
-    metaDescription: p.title,
+    metaDescription: excerpt(p.curriculum || p.careers || p.eligibilityCriteria, 160) || `${p.title} programme overview in Nepal.`,
     levelName: p.levelName || null,
     degrees: p.degreeIds.map((id) => degById.get(id)).filter(Boolean).map((deg) => ({ title: deg!.title, short_name: deg!.shortName, slug: deg!.slug })),
     universities: p.universityIds.map((id) => uniById.get(id)).filter(Boolean).map((u) => ({ fullname: u!.fullname, slug: u!.slug })),
@@ -2123,7 +2367,8 @@ export function syncPublicStore(): void {
   const instUniLinks: { institutionId: number; universityId: number }[] = [];
 
   ordered.forEach((l, i) => {
-    const base = BASE_INSTITUTIONS.find((row) => row.slug === l.slug);
+    const baseId = starterNumericId(l.id, "starter-org-");
+    const base = (baseId ? BASE_INSTITUTIONS.find((row) => row.id === baseId) : undefined) ?? BASE_INSTITUTIONS.find((row) => row.slug === l.slug);
     const levels = l.levels && l.levels.length ? l.levels : base?.levels ? base.levels : levelsFor(l.kind);
     if (levels.length === 0) return;
     const instId = base?.id ?? 100000 + l.num;
@@ -2252,7 +2497,8 @@ export function syncPublicStore(): void {
   const cons: ConsultancyRow[] = visible
     .filter((l) => l.kind === "consultancy")
     .map((l, i) => {
-      const base = BASE_CONSULTANCIES.find((row) => row.slug === l.slug);
+      const baseId = starterNumericId(l.id, "starter-consultancy-");
+      const base = (baseId ? BASE_CONSULTANCIES.find((row) => row.id === baseId) : undefined) ?? BASE_CONSULTANCIES.find((row) => row.slug === l.slug);
       const destText = l.consultancy?.destinations.length
         ? l.consultancy.destinations.join(", ")
         : (base?.destination ?? null);
@@ -2292,25 +2538,29 @@ export function syncPublicStore(): void {
       const emp = d.listings.find((l) => l.id === j.employerId);
       return !emp || (emp.status === "published" && emp.verification.status !== "suspended");
     })
-    .map((j) => ({
-      id: BASE_VACANCIES.find((row) => row.slug === j.slug)?.id ?? 200000 + j.num,
-      slug: j.slug,
-      title: j.title,
-      organization: j.employerName || null,
-      description: j.description,
-      content: null,
-      featuredImage: null,
-      pdfFile: null,
-      metaDescription: j.description.slice(0, 160),
-      author: null,
-      jobType: j.jobType,
-      workMode: j.workMode,
-      location: j.district || null,
-      stipend: j.stipend || null,
-      category: j.category || null,
-      deadline: j.deadline,
-      createdAt: new Date(j.createdAt),
-    }));
+    .map((j) => {
+      const baseJobId = starterNumericId(j.id, "starter-job-");
+      const baseJob = (baseJobId ? BASE_VACANCIES.find((row) => row.id === baseJobId) : undefined) ?? BASE_VACANCIES.find((row) => row.slug === j.slug);
+      return {
+        id: baseJob?.id ?? 200000 + j.num,
+        slug: j.slug,
+        title: j.title,
+        organization: j.employerName || null,
+        description: j.description,
+        content: baseJob && j.description === (baseJob.description ?? "") ? baseJob.content : null,
+        featuredImage: null,
+        pdfFile: null,
+        metaDescription: excerpt(j.description, 160) || j.title,
+        author: baseJob?.author ?? null,
+        jobType: j.jobType,
+        workMode: j.workMode,
+        location: j.district || (j.workMode === "Remote" ? "Nepal (remote)" : null),
+        stipend: j.stipend || null,
+        category: j.category || null,
+        deadline: j.deadline,
+        createdAt: new Date(j.createdAt),
+      };
+    });
   store.vacancies.splice(0, store.vacancies.length, ...jobs);
 
   // 6. Academic resources (only published show on public queries; we keep archived/draft out of store or let status filter)
@@ -2319,9 +2569,9 @@ export function syncPublicStore(): void {
     slug: n.slug,
     title: n.title,
     educationLevel: n.educationLevel,
-    institutionId: null,
-    universityId: null,
-    degreeId: null,
+    institutionId: n.institutionId ?? null,
+    universityId: n.universityId ?? null,
+    degreeId: n.degreeId ?? null,
     programName: null,
     academicYear: n.academicYear || null,
     semester: null,
@@ -2335,8 +2585,8 @@ export function syncPublicStore(): void {
     keyConcepts: n.keyConcepts,
     formulas: n.formulas,
     questions: n.questions,
-    coverImage: null,
-    pdfUrl: null,
+    coverImage: n.coverImage || null,
+    pdfUrl: n.pdfUrl?.trim() || null,
     tags: [n.academicYear, n.subject, n.chapterTitle].filter(Boolean),
     authorName: "SARAS Editorial",
     reviewerName: n.reviewerName || null,
@@ -2360,11 +2610,11 @@ export function syncPublicStore(): void {
     paperKind: p.paperKind,
     educationLevel: p.educationLevel,
     boardOrBody: p.boardOrBody || null,
-    institutionId: null,
-    universityId: null,
-    degreeId: null,
-    examId: null,
-    programName: p.educationLevel,
+    institutionId: p.institutionId ?? null,
+    universityId: p.universityId ?? null,
+    degreeId: p.degreeId ?? null,
+    examId: p.examId ?? null,
+    programName: p.programName?.trim() || null,
     subject: p.subject,
     subjectCode: null,
     examYear: p.examYear,
@@ -2375,10 +2625,10 @@ export function syncPublicStore(): void {
     passMarks: p.passMarks,
     durationMinutes: p.durationMinutes,
     questionsContent: p.questionsContent || null,
-    pdfUrl: null,
+    pdfUrl: p.pdfUrl?.trim() || null,
     hasSolution: p.hasSolution,
     solutionContent: p.solutionContent || null,
-    solutionPdfUrl: null,
+    solutionPdfUrl: p.solutionPdfUrl?.trim() || null,
     solutionVerified: p.solutionVerified,
     sourceName: p.sourceName,
     sourceUrl: p.sourceUrl || null,
@@ -2386,7 +2636,7 @@ export function syncPublicStore(): void {
     verifiedAt: p.paperKind === "past_paper" && p.authenticityVerified ? new Date(p.updatedAt) : null,
     verificationNote: p.verificationNote || null,
     status: p.status,
-    metaDescription: p.title,
+    metaDescription: `${p.title} — ${p.subject}, ${p.examYear}${p.boardOrBody ? ` (${p.boardOrBody})` : ""}.`,
     downloadCount: 0,
     createdAt: new Date(p.updatedAt),
     updatedAt: new Date(p.updatedAt),
@@ -2405,7 +2655,7 @@ export function syncPublicStore(): void {
       applicationDeadline: sc.applicationDeadline || null,
       author: "SARAS Editorial",
       contactInfo: sc.contactInfo || null,
-      metaDescription: sc.name,
+      metaDescription: excerpt(sc.description, 160) || sc.name,
       featuredImage: null,
       orderNo: sc.orderNo,
       createdAt: new Date("2026-08-04T00:00:00Z"),
@@ -2421,7 +2671,7 @@ export function syncPublicStore(): void {
       categoryName: e.categoryName || null,
       levelName: e.levelName || null,
       description: e.description || null,
-      metaDescription: e.title,
+      metaDescription: excerpt(e.description, 160) || e.title,
       affiliation: null,
       conductedBy: e.conductedBy || null,
       syllabus: e.syllabus || null,
@@ -2462,7 +2712,7 @@ export function syncPublicStore(): void {
       startDate: null,
       classDays: null,
       seatsAvailable: null,
-      metaDescription: c.title,
+      metaDescription: excerpt(c.description, 160) || c.title,
       isPremium: false,
       createdAt: new Date("2026-08-04T00:00:00Z"),
     }));
@@ -2527,8 +2777,8 @@ export function syncPublicStore(): void {
     primaryCtaHref: ov.primaryCtaHref ?? null,
     secondaryCtaLabel: ov.secondaryCtaLabel ?? null,
     secondaryCtaHref: ov.secondaryCtaHref ?? null,
-    imageUrl: null,
-    imageAlt: null,
+    imageUrl: ov.imageUrl ?? null,
+    imageAlt: ov.imageAlt ?? null,
     isVisible: ov.isVisible,
     sortOrder: ov.sortOrder,
     config: ov.config ?? {},
@@ -2553,11 +2803,11 @@ export function syncPublicStore(): void {
     navOrder: 0,
     showInFooter: false,
     footerGroup: null,
-    metaTitle: null,
+    metaTitle: p.metaTitle || null,
     metaDescription: p.metaDescription || null,
     ogImage: null,
-    keywords: [],
-    noIndex: false,
+    keywords: p.keywords ?? [],
+    noIndex: Boolean(p.noIndex),
     status: p.status,
     publishedAt: new Date(p.updatedAt),
     updatedBy: null,
@@ -2570,9 +2820,13 @@ export function syncPublicStore(): void {
   const districtRows: DistrictRow[] = ALL_DISTRICTS.map((name, i) => ({ id: i + 1, name }));
   store.districts.splice(0, store.districts.length, ...districtRows);
 
+  for (const k of Object.keys(store.siteConfig)) delete store.siteConfig[k];
   Object.assign(store.siteConfig, INITIAL_SITE_CONFIG);
   store.siteConfig.site_faq = JSON.stringify(d.faqs);
-  for (const [k, v] of Object.entries(d.settings)) if (v) store.siteConfig[k] = v;
+  for (const [k, v] of Object.entries(d.settings)) {
+    if (v) store.siteConfig[k] = v;
+    else if (!(k in INITIAL_SITE_CONFIG)) delete store.siteConfig[k];
+  }
 
   store.contactMessages.splice(
     0,

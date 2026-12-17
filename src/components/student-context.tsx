@@ -440,7 +440,7 @@ export function DetailActionBar({
             onMouseDown={() => setOpen(false)}
           >
             <motion.div
-              className="w-full max-w-lg rounded-[22px] border border-black/[0.08] bg-white p-6 shadow-[0_28px_70px_rgba(0,0,0,0.22)] md:p-7"
+              className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-black/[0.08] bg-white p-6 shadow-[0_28px_70px_rgba(0,0,0,0.22)] md:p-7"
               initial={{ opacity: 0, y: 12, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.98 }}
@@ -487,6 +487,7 @@ export function DetailActionBar({
                     <input
                       name="name"
                       required
+                      aria-label="Full name"
                       placeholder="Full name"
                       className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                     />
@@ -494,6 +495,7 @@ export function DetailActionBar({
                       name="email"
                       type="email"
                       required
+                      aria-label="Email address"
                       placeholder="Email address"
                       className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                     />
@@ -501,12 +503,15 @@ export function DetailActionBar({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <input
                       name="phone"
-                      placeholder="Phone number"
+                      type="tel"
+                      aria-label="Phone number (optional)"
+                      placeholder="Phone number (optional)"
                       className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                     />
                     {degreeTitles.length > 0 ? (
                       <select
                         name="program"
+                        aria-label="Program of interest"
                         defaultValue={degreeTitles[0]}
                         className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] text-[#1d1d1f] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                       >
@@ -520,6 +525,7 @@ export function DetailActionBar({
                     ) : (
                       <input
                         name="program"
+                        aria-label="Program of interest"
                         placeholder="Program of interest"
                         className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                       />
@@ -529,6 +535,7 @@ export function DetailActionBar({
                   <textarea
                     name="message"
                     rows={3}
+                    aria-label="Your question"
                     placeholder="Ask about fees, scholarships, hostel, or entrance dates…"
                     className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                   />

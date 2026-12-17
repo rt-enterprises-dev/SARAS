@@ -1,7 +1,8 @@
 // Nepal location hierarchy: Province → District → Locality (municipality / rural municipality / city).
 // Provinces and the 77 districts are the established administrative divisions of Nepal.
-// Municipalities and wards are NOT seeded here (no invented official data): the Super Admin
-// adds them in Admin → Locations, and they are then available in forms and filters.
+// Official municipalities and wards are NOT hardcoded here: starter city names from
+// catalog-seed.ts are synced as "Other / Locality", and the Super Admin adds confirmed
+// municipalities and localities in Admin → Locations.
 
 export type Province = { slug: string; name: string; districts: string[] };
 

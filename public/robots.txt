@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /search
+Disallow: /shortlist
+
+Sitemap: https://saras.edu.np/sitemap.xml

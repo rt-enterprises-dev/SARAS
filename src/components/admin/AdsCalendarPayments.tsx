@@ -90,6 +90,9 @@ export function AdsCalendarAdmin() {
       />
       {msg && <div className="mb-5"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
 
+      {from && to && from > to && (
+        <div className="mb-5"><Notice kind="warn">“From date” is after “To date”. Adjust the range to view overlapping bookings.</Notice></div>
+      )}
       <Card className="mb-5">
         <div className="flex flex-wrap items-end gap-4">
           <TextInput label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -285,7 +288,7 @@ export function PaymentsAdmin() {
           {!activePayment ? (
             <p className="text-[13.5px] text-[#6e7178]">Select a payment record to inspect details, upload/view proof, or confirm payment.</p>
           ) : (
-            <PaymentVerifyPanel key={activePayment.id} payment={activePayment} onReport={report} />
+            <PaymentVerifyPanel key={`${activePayment.id}-${activePayment.updatedAt}`} payment={activePayment} onReport={report} />
           )}
         </Card>
       </div>

@@ -1,7 +1,7 @@
 // Original SARAS copy and scoring.
 // Every sentence on a profile is generated from structured facts (name, type, location,
 // affiliations, degrees). Nothing here is copied from another website.
-import { SITE } from "@/lib/site";
+import { SITE, formatDate } from "@/lib/site";
 
 type Place = { city?: string | null; district?: string | null; country?: string | null };
 
@@ -45,6 +45,7 @@ const typeWord = (t: string | null | undefined) => {
   const v = (t ?? "").trim().toLowerCase();
   if (v === "public") return "public";
   if (v === "private") return "private";
+  if (v === "community") return "community";
   return "";
 };
 
@@ -159,10 +160,17 @@ export function scholarshipSummary(input: { name: string; category?: string | nu
 
 export function examSummary(input: { title: string; conductedBy?: string | null; examDate?: string | null; closingDate?: string | null }): string {
   const who = input.conductedBy ? ` conducted by ${input.conductedBy}` : "";
-  const dates = [input.closingDate ? `form closing ${input.closingDate}` : null, input.examDate ? `exam on ${input.examDate}` : null]
+  const closing = input.closingDate?.trim();
+  const exam = input.examDate?.trim();
+  const closingFmt = closing ? formatDate(closing) : "";
+  const examFmt = exam ? formatDate(exam) : "";
+  const dates = [
+    closing ? (closingFmt ? `form closing ${closingFmt}` : closing.toLowerCase()) : null,
+    exam ? (examFmt ? `exam on ${examFmt}` : exam.toLowerCase()) : null,
+  ]
     .filter(Boolean)
     .join(", ");
-  return `${input.title}${who} is an entrance examination for admission in Nepal${dates ? `; ${dates}` : ""}. Confirm the syllabus and fees with the conducting body before you register.`;
+  return `${input.title}${who} is an examination in Nepal${dates ? `; ${dates}` : ""}. Confirm the syllabus, dates and fees with the conducting body before you register.`;
 }
 
 export function consultancySummary(input: { title: string; city?: string | null; destination?: string | null }): string {

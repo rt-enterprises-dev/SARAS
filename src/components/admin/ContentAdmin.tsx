@@ -8,6 +8,7 @@ import { getLandingSections, type LandingSectionData } from "@/lib/landing-cms";
 import { getSiteConfig } from "@/lib/queries";
 import { LEGAL_PAGES } from "@/lib/site";
 import {
+  deleteResource,
   loadData,
   saveCmsPage,
   saveFaqs,
@@ -151,6 +152,8 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
       primaryCtaHref,
       secondaryCtaLabel,
       secondaryCtaHref,
+      imageUrl: section.imageUrl,
+      imageAlt: section.imageAlt,
       isVisible,
       sortOrder: Number(sortOrder) || section.sortOrder,
       config,
@@ -255,6 +258,7 @@ function GuidesTab({ onReport }: { onReport: (r: { ok: boolean; error?: string }
               <td className="px-2 py-2.5 text-right space-x-3">
                 <Link href={`/p/${p.slug}`} className="text-[#424245] hover:underline">View ↗</Link>
                 <button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete guide “${p.title}”?`)) { onReport(deleteResource("cmsPage", p.id), "Guide deleted."); if (editing !== "new" && editing?.id === p.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
               </td>
             </tr>
           ))}
@@ -307,7 +311,10 @@ function GuideForm({ initial, onClose, onReport }: { initial: AdminCmsPage | nul
             subtitle,
             heroImage: initial?.heroImage ?? "/images/edu-campus-life.jpg",
             heroImageAlt: initial?.heroImageAlt ?? title,
+            metaTitle: initial?.metaTitle ?? "",
             metaDescription: metaDescription || subtitle || title,
+            keywords: initial?.keywords ?? [],
+            noIndex: initial?.noIndex ?? false,
             blocks,
             status,
           });

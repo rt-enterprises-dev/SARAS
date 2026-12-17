@@ -88,7 +88,7 @@ function DisciplinesTab({ onReport }: { onReport: (r: { ok: boolean; error?: str
                   <td className="px-2 py-2.5 tabular-nums">{count}</td>
                   <td className="px-2 py-2.5 text-right space-x-3">
                     <button type="button" onClick={() => setEditing(x)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
-                    <button type="button" onClick={() => onReport(deleteDiscipline(x.id), "Discipline deleted.")} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+                    <button type="button" onClick={() => { if (window.confirm(`Delete discipline “${x.title}”?`)) onReport(deleteDiscipline(x.id), "Discipline deleted."); }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
                   </td>
                 </tr>
               );
@@ -168,7 +168,7 @@ function DegreesTab({ onReport }: { onReport: (r: { ok: boolean; error?: string 
                 <td className="px-2 py-2.5 tabular-nums">{collegeCount}</td>
                 <td className="px-2 py-2.5 text-right space-x-3">
                   <button type="button" onClick={() => setEditing(deg)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
-                  <button type="button" onClick={() => onReport(deleteDegree(deg.id), "Degree deleted.")} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+                  <button type="button" onClick={() => { if (window.confirm(`Delete degree “${deg.title}”?`)) onReport(deleteDegree(deg.id), "Degree deleted."); }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
                 </td>
               </tr>
             );
@@ -259,7 +259,7 @@ function ProgramsTab({ onReport }: { onReport: (r: { ok: boolean; error?: string
               <td className="px-2 py-2.5 text-[#424245]">{p.degreeIds.map((id) => degById.get(id)).filter(Boolean).join(", ") || "—"}</td>
               <td className="px-2 py-2.5 text-right space-x-3">
                 <button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
-                <button type="button" onClick={() => onReport(deleteProgram(p.id), "Programme deleted.")} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete programme “${p.title}”?`)) onReport(deleteProgram(p.id), "Programme deleted."); }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
               </td>
             </tr>
           ))}

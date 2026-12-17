@@ -3,6 +3,7 @@
 // Each name maps deterministically to a dignified academic palette and crisp
 // heraldic silhouette tailored to its institution kind — zero third-party artwork,
 // zero hooks (safe in both Server and Client Components).
+import { useId } from "react";
 import type { InstitutionKind } from "@/lib/media";
 
 type Tone = {
@@ -80,7 +81,8 @@ export function AcademicCrest({
   const tone = toneFor(name);
   const initials = initialsFor(name);
   const fs = fontSizeFor(initials);
-  const gid = `crest-${hashName(name).toString(36)}-${kind}`;
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const gid = `crest-${hashName(name).toString(36)}-${kind}-${reactId}`;
 
   return (
     <svg

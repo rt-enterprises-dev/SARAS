@@ -117,8 +117,10 @@ export default function PastPapersPage({ searchParams }: { searchParams: Record<
           {result.items.length === 0 ? (
             <div className="space-y-6">
               <EmptyState
-                title="No verified papers published yet"
-                message="SARAS publishes a paper only after its year and source have been confirmed. Nothing is invented to fill this page."
+                title={paperKind === "past_paper" ? "No verified past papers published yet" : q || level || subject || year ? "No papers match your filters" : "No papers published yet"}
+                message="SARAS publishes an authentic past paper only after its year and source have been confirmed. Nothing is invented to fill this page."
+                href={q || paperKind || level || subject || year ? "/past-papers" : undefined}
+                linkLabel={q || paperKind || level || subject || year ? "Clear all filters" : undefined}
               />
               <div className="grid gap-4 md:grid-cols-3">
                 <PolicyNote title="Year is always shown">
@@ -157,7 +159,11 @@ export default function PastPapersPage({ searchParams }: { searchParams: Record<
                           {p.examYear}
                           {p.examYearBs ? ` · ${p.examYearBs}` : ""}
                         </span>
-                        {p.authenticityVerified ? <StatusPill tone="good">Verified source</StatusPill> : <StatusPill tone="warn">Pending verification</StatusPill>}
+                        {p.paperKind === "past_paper" ? (
+                          p.authenticityVerified ? <StatusPill tone="good">Verified source</StatusPill> : <StatusPill tone="warn">Pending verification</StatusPill>
+                        ) : (
+                          <StatusPill>Practice only</StatusPill>
+                        )}
                       </div>
                       <p className="mt-1.5 text-[15.5px] font-semibold tracking-[-0.012em] text-[#16181d] transition-colors group-hover:text-[#1f3a93]">
                         {p.title}

@@ -27,8 +27,9 @@ export function InstitutionLogo({
   framed?: boolean;
   className?: string;
 }) {
-  const [broken, setBroken] = useState(false);
-  const src = !broken ? imageSrc(logo) : undefined;
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  const candidate = imageSrc(logo);
+  const src = candidate && brokenSrc !== candidate ? candidate : undefined;
   const radius = size <= 30 ? "rounded-[8px]" : size <= 48 ? "rounded-[12px]" : "rounded-[16px]";
   const pad = Math.max(3, Math.round(size * 0.11));
 
@@ -48,7 +49,7 @@ export function InstitutionLogo({
           width={size - pad * 2}
           height={size - pad * 2}
           loading="lazy"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenSrc(src)}
           className="h-full w-full object-contain"
         />
       </span>

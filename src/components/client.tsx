@@ -7,12 +7,13 @@ import { AnimatePresence, motion, useScroll } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SarasLockup } from "@/components/saras-logo";
 import { HeaderSavedButton } from "@/components/student-context";
+import { provinceOfDistrict } from "@/lib/nepal";
 import { NAV_MORE, NAV_PRIMARY } from "@/lib/site";
 
 const EASE = [0.28, 0.11, 0.32, 1] as const;
 
 type Hit = { id: number; title?: string; name?: string; slug: string; kind: string; href: string };
-type Hits = Record<string, { id: number; title?: string; name?: string; slug: string; levels?: string[] }[]>;
+type Hits = Record<string, { id: number; title?: string; name?: string; fullname?: string; slug: string; levels?: string[] }[]>;
 
 const KIND_LABEL: Record<string, string> = {
   colleges: "College",
@@ -27,6 +28,8 @@ const KIND_LABEL: Record<string, string> = {
   consultancies: "Consultancy",
   exams: "Exam",
   programs: "Program",
+  notes: "Study note",
+  papers: "Paper",
   videos: "Video",
   jobs: "Job",
 };
@@ -44,6 +47,8 @@ const KIND_PATH: Record<string, string> = {
   consultancies: "/consultancy",
   exams: "/exams",
   programs: "/programs",
+  notes: "/notes",
+  papers: "/past-papers",
   videos: "/watch",
   jobs: "/vacancies",
 };
@@ -51,8 +56,16 @@ const KIND_PATH: Record<string, string> = {
 function flatten(data: Hits): Hit[] {
   const out: Hit[] = [];
   for (const [kind, rows] of Object.entries(data)) {
+    if (!Array.isArray(rows)) continue;
     for (const r of rows) {
-      out.push({ id: r.id, title: r.title, name: r.name, slug: r.slug, kind, href: `${KIND_PATH[kind] ?? "/search"}/${r.slug}` });
+      out.push({
+        id: r.id,
+        title: r.title ?? r.fullname ?? r.name,
+        name: r.name ?? r.fullname ?? r.title,
+        slug: r.slug,
+        kind,
+        href: `${KIND_PATH[kind] ?? "/search"}/${r.slug}`,
+      });
     }
   }
   return out;
@@ -88,6 +101,8 @@ function SearchOverlay({ popular, onClose }: { popular: string[]; onClose: () =>
     const q = term.trim();
     if (!q) {
       setHits([]);
+      setLoading(false);
+      setActive(0);
       return;
     }
     const ctrl = new AbortController();
@@ -161,7 +176,7 @@ function SearchOverlay({ popular, onClose }: { popular: string[]; onClose: () =>
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setActive((a) => Math.min(hits.length - 1, a + 1));
+                if (hits.length > 0) setActive((a) => Math.min(hits.length - 1, a + 1));
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive((a) => Math.max(0, a - 1));
@@ -382,9 +397,9 @@ export function Header({ popular }: { popular: string[] }) {
               aria-expanded={menuOpen}
             >
               <div className="flex w-4 flex-col items-end gap-[5px]">
-                <motion.span animate={{ rotate: menuOpen ? 45 : 0, y: menuOpen ? 3.5 : 0, width: 16 }} className="block h-[1.5px] rounded bg-current" />
+                <motion.span animate={{ rotate: menuOpen ? 45 : 0, y: menuOpen ? 6.5 : 0, width: 16 }} className="block h-[1.5px] rounded bg-current" />
                 <motion.span animate={{ opacity: menuOpen ? 0 : 1 }} className="block h-[1.5px] w-3 rounded bg-current" />
-                <motion.span animate={{ rotate: menuOpen ? -45 : 0, y: menuOpen ? -3.5 : 0, width: menuOpen ? 16 : 11 }} className="block h-[1.5px] rounded bg-current" />
+                <motion.span animate={{ rotate: menuOpen ? -45 : 0, y: menuOpen ? -6.5 : 0, width: menuOpen ? 16 : 11 }} className="block h-[1.5px] rounded bg-current" />
               </div>
             </button>
           </div>
@@ -543,14 +558,18 @@ export function FilterBar({ fields, q, placeholder = "Search..." }: { fields: Fi
       if (v) sp.set(k, v);
       else sp.delete(k);
     }
+    if ("district" in changes && changes.district && sp.has("province")) {
+      const distProv = provinceOfDistrict(changes.district)?.slug;
+      if (distProv && distProv !== sp.get("province")) sp.set("province", distProv);
+    }
     sp.delete("page");
     const qs = sp.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname);
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
   const activeCount = fields.filter((f) => f.value).length + (q ? 1 : 0);
   const field =
-    "h-10 w-full appearance-none rounded-[10px] bg-[#f5f5f7] px-3 text-[13px] font-medium text-[#1d1d1f] outline-none transition-colors focus:bg-white focus:ring-2 focus:ring-[#1f3a93]/40";
+    "h-10 w-full appearance-none rounded-[10px] bg-[#f5f5f7] pl-3 pr-7 text-[13px] font-medium text-[#1d1d1f] outline-none transition-colors focus:bg-white focus:ring-2 focus:ring-[#1f3a93]/40";
 
   return (
     <div className="rounded-[18px] border border-black/[0.07] bg-white p-3">
@@ -660,9 +679,13 @@ export function ShareButtons({ title }: { title: string }) {
       <button
         type="button"
         onClick={async () => {
-          await navigator.clipboard.writeText(window.location.href);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          } catch {
+            /* clipboard blocked in restricted context */
+          }
         }}
         className="rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1d1d1f] transition-colors hover:bg-black/[0.09]"
       >
@@ -719,13 +742,13 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
       <h2 className="font-display text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">{title}</h2>
       <p className="mt-1 text-[13px] text-[#86868b]">We usually reply within one working day.</p>
       <div className="mt-5 grid gap-2.5 md:grid-cols-2">
-        <input name="name" required placeholder="Full name" className={input} />
-        <input name="email" type="email" required placeholder="Email address" className={input} />
-        <input name="phone" placeholder="Phone number" className={input} />
-        <input name="subject" defaultValue={subject ?? ""} placeholder="Subject" className={input} />
+        <input name="name" required aria-label="Full name" placeholder="Full name" className={input} />
+        <input name="email" type="email" required aria-label="Email address" placeholder="Email address" className={input} />
+        <input name="phone" type="tel" aria-label="Phone number (optional)" placeholder="Phone number (optional)" className={input} />
+        <input name="subject" aria-label="Subject" defaultValue={subject ?? ""} placeholder="Subject" className={input} />
       </div>
       <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-      <textarea name="message" required rows={4} placeholder="How can we help?" className={`${input} mt-2.5 h-auto py-3`} />
+      <textarea name="message" required rows={4} aria-label="Message" placeholder="How can we help?" className={`${input} mt-2.5 h-auto py-3`} />
       <label className="mt-3 flex items-start gap-2.5 text-[12.5px] leading-relaxed text-[#6e7178]">
         <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-[#1f3a93]" />
         <span>
@@ -741,12 +764,12 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
         </button>
         <AnimatePresence>
           {status === "ok" && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13px] font-medium text-[#1a7a45]">
-              Thanks — we&apos;ll be in touch.
+            <motion.p role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13px] font-medium text-[#1a7a45]">
+              Thanks — your message has been saved (stored locally in this preview browser).
             </motion.p>
           )}
           {status === "error" && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[13px] font-medium text-[#c0392b]">
+            <motion.p role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[13px] font-medium text-[#c0392b]">
               {error}
             </motion.p>
           )}

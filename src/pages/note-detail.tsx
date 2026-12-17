@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/ui-extras";
 import { SafeHtml } from "@/components/ui";
 import { getStudyNote, NOTE_TYPES } from "@/lib/queries";
 import { breadcrumbJsonLd, canonical } from "@/lib/seo";
-import { formatDate } from "@/lib/site";
+import { formatDate, safeHttpUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -160,6 +160,13 @@ export default function NoteDetailPage({ params }: Props) {
                       +
                     </span>
                   </summary>
+                  {q.options && q.options.length > 0 && (
+                    <ol className="mt-2.5 list-[upper-alpha] space-y-1 pl-5 text-[13.5px] text-[#424245]">
+                      {q.options.map((opt, oi) => (
+                        <li key={oi}>{opt}</li>
+                      ))}
+                    </ol>
+                  )}
                   {q.answer && <p className="mt-2.5 text-[13.5px] leading-relaxed text-[#424245]">{q.answer}</p>}
                 </details>
               ))}
@@ -173,6 +180,14 @@ export default function NoteDetailPage({ params }: Props) {
             {note.sourceReference && (
               <li>
                 <span className="font-medium text-[#424245]">Curriculum reference:</span> {note.sourceReference}
+              </li>
+            )}
+            {safeHttpUrl(note.sourceUrl) && (
+              <li>
+                <span className="font-medium text-[#424245]">Source link:</span>{" "}
+                <a href={safeHttpUrl(note.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                  View reference
+                </a>
               </li>
             )}
             <li>
@@ -190,8 +205,8 @@ export default function NoteDetailPage({ params }: Props) {
               </li>
             )}
           </ul>
-          {note.pdfUrl && (
-            <a href={note.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline mt-4 w-full">
+          {safeHttpUrl(note.pdfUrl, { allowRelative: true }) && (
+            <a href={safeHttpUrl(note.pdfUrl, { allowRelative: true })} target="_blank" rel="noopener noreferrer" className="btn btn-outline mt-4 w-full">
               Download PDF
             </a>
           )}

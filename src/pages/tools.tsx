@@ -3,7 +3,7 @@ import { JsonLd } from "@/components/json-ld";
 import { ToolsClient, type DeadlineItem } from "@/components/tools-client";
 import { PageHero } from "@/components/ui";
 import { breadcrumbJsonLd, canonical, webApplicationJsonLd } from "@/lib/seo";
-import { formatDate, TOOL_PAGES } from "@/lib/site";
+import { formatDate, formatDateLabel, TOOL_PAGES } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -53,8 +53,8 @@ export default function ToolsPage({ searchParams }: { searchParams: { tab?: stri
       kind: "Exam",
       title: e.title,
       href: `/exams/${e.slug}`,
-      dateLabel: e.closingDate ? `Form closes ${cleanDateLabel(e.closingDate)}` : `Exam ${cleanDateLabel(e.examDate)}`,
-      rawDate: raw,
+      dateLabel: e.closingDate ? formatDateLabel(e.closingDate, "Form closes") : formatDateLabel(e.examDate, "Exam"),
+      rawDate: Number.isNaN(new Date(raw).getTime()) ? null : raw,
       subtitle: e.conductedBy || e.levelName,
     });
   }
@@ -75,9 +75,14 @@ export default function ToolsPage({ searchParams }: { searchParams: { tab?: stri
   }
 
   deadlines.sort((a, b) => {
-    const ta = a.rawDate ? new Date(a.rawDate).getTime() : Number.POSITIVE_INFINITY;
-    const tb = b.rawDate ? new Date(b.rawDate).getTime() : Number.POSITIVE_INFINITY;
-    return ta - tb;
+    const pa = a.rawDate ? new Date(a.rawDate).getTime() : Number.NaN;
+    const pb = b.rawDate ? new Date(b.rawDate).getTime() : Number.NaN;
+    const fa = Number.isFinite(pa);
+    const fb = Number.isFinite(pb);
+    if (fa && fb) return pa - pb || a.title.localeCompare(b.title);
+    if (fa) return -1;
+    if (fb) return 1;
+    return a.title.localeCompare(b.title);
   });
 
   return (

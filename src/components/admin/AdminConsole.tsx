@@ -140,25 +140,29 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   const path = pathname.replace(/\/+$/, "") || "/admin";
   const parts = path.split("/").filter(Boolean); // ["admin", ...]
   const rest = parts.slice(1);
-  const pending = loadData().campaigns.filter((c) => c.approval === "submitted" || c.approval === "pending").length;
+  const pending = loadData().campaigns.filter((c) => !c.cancelled && (c.approval === "submitted" || c.approval === "pending")).length;
   const pendingVerif = listListings().filter((l) => l.verification.status === "pending").length;
 
   let body: ReactNode;
   const [a, b, c] = rest;
-  if (rest.length === 0) body = <Dashboard />;
+  if (rest.length === 0 || (rest.length === 1 && a === "login")) body = <Dashboard />;
   else if (a === "organizations") {
     if (!b) body = <OrgList />;
-    else if (b === "new") body = <OrgForm />;
-    else if (c === "edit") body = <OrgForm listing={listListings().find((l) => l.id === b)} />;
-    else body = <OrgDetail id={b} />;
-  } else if (a === "catalogue") body = <CatalogueAdmin />;
-  else if (a === "resources") body = <ResourcesAdmin />;
-  else if (a === "content") body = <ContentAdmin />;
+    else if (b === "new") body = <OrgForm key="new" />;
+    else if (c === "edit") {
+      const found = listListings().find((l) => l.id === b);
+      if (found) body = <OrgForm key={found.id} listing={found} />;
+    } else if (!c) body = <OrgDetail key={b} id={b} />;
+  } else if (a === "catalogue" && !b) body = <CatalogueAdmin />;
+  else if (a === "resources" && !b) body = <ResourcesAdmin />;
+  else if (a === "content" && !b) body = <ContentAdmin />;
   else if (a === "jobs") {
     if (!b) body = <JobList />;
-    else if (b === "new") body = <JobForm />;
-    else if (c === "edit") body = <JobForm job={loadData().jobs.find((j) => j.id === b)} />;
-    else body = <JobDetail id={b} />;
+    else if (b === "new") body = <JobForm key="new" />;
+    else if (c === "edit") {
+      const found = loadData().jobs.find((j) => j.id === b);
+      if (found) body = <JobForm key={found.id} job={found} />;
+    } else if (!c) body = <JobDetail key={b} id={b} />;
   } else if (a === "advertising") {
     if (!b) body = <AdsOverview />;
     else if (b === "calendar") body = <AdsCalendarAdmin />;
@@ -168,9 +172,11 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
     else if (b === "packages") body = <PackageAdmin />;
     else if (b === "advertisers") body = <AdvertiserAdmin />;
     else if (b === "campaigns") {
-      if (c === "new") body = <CampaignForm />;
-      else if (c && rest[3] === "edit") body = <CampaignForm campaign={listCampaigns().find((x) => x.id === c)} />;
-      else if (c) body = <CampaignDetail id={c} />;
+      if (c === "new") body = <CampaignForm key="new" />;
+      else if (c && rest[3] === "edit") {
+        const found = listCampaigns().find((x) => x.id === c);
+        if (found) body = <CampaignForm key={found.id} campaign={found} />;
+      } else if (c && !rest[3]) body = <CampaignDetail key={c} id={c} />;
     }
   } else if (a === "locations") body = <LocationsAdmin />;
   else if (a === "categories") body = <CategoriesAdmin />;

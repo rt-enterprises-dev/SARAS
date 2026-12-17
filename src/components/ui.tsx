@@ -7,7 +7,7 @@ import { Reveal } from "@/components/motion";
 import { InstitutionCardCover, InstitutionLogo } from "@/components/institution-logo";
 import { SarasLockup } from "@/components/saras-logo";
 import type { InstitutionKind } from "@/lib/media";
-import { FOOTER_GROUPS, SITE, brandCopy, imageSrc, qsHref, sanitizeHtml } from "@/lib/site";
+import { FOOTER_GROUPS, SITE, brandCopy, imageSrc, qsHref, safeHttpUrl, sanitizeHtml } from "@/lib/site";
 
 export function Placeholder({
   title,
@@ -499,10 +499,10 @@ export function SeoCopy({
 export function Footer({ config }: { config: Record<string, string> }) {
   const year = new Date().getFullYear();
   const socials = [
-    { key: "social_facebook", label: "Facebook", href: config.social_facebook },
-    { key: "social_instagram", label: "Instagram", href: config.social_instagram },
-    { key: "social_linkedin", label: "LinkedIn", href: config.social_linkedin },
-  ].filter((s) => s.href);
+    { key: "social_facebook", label: "Facebook", href: safeHttpUrl(config.social_facebook) },
+    { key: "social_instagram", label: "Instagram", href: safeHttpUrl(config.social_instagram) },
+    { key: "social_linkedin", label: "LinkedIn", href: safeHttpUrl(config.social_linkedin) },
+  ].filter((s): s is { key: string; label: string; href: string } => Boolean(s.href));
 
   const contactEmail = config.contact_email || SITE.email;
   const phone = config.contact_phone?.trim();

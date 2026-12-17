@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-// Generic detail route for every entity on merouni.com:
+// Generic detail route for every entity on SARAS:
 // /colleges/[slug], /schools/[slug], /universities/[slug], /degree/[slug], /disciplines/[slug],
 // /programs/[slug], /blogs/[slug], /news/[slug], /events/[slug], /scholarship/[slug],
 // /consultancy/[slug], /short-term-courses/[slug], /exams/[slug], /vacancies/[slug].
@@ -35,12 +35,16 @@ import {
   getVacancy,
 } from "@/lib/queries";
 import { institutionFaqs, institutionSummary, listWords, mapsSearchUrl, placeLabel, publicVerificationLabel, examSummary, consultancySummary, degreeSummary, disciplineSummary, scholarshipSummary, programSummary, universitySummary } from "@/lib/copy";
-import { getConsultancyEvidence, getListingVerificationMeta } from "@/lib/admin-store";
+import { getConsultancyEvidence, getJobMeta, getListingVerificationMeta, getResourceSourceMeta, todayStr } from "@/lib/admin-store";
 import {
+  dedupeParts,
   excerpt,
   formatDate,
+  formatPriceLabel,
   imageSrc,
   instHref,
+  isPreviewJob,
+  safeHttpUrl,
   stripHtml,
   youtubeEmbed,
 } from "@/lib/site";
@@ -48,6 +52,7 @@ import {
   articleJsonLd,
   breadcrumbJsonLd,
   canonical,
+  canonicalImage,
   collectionPageJsonLd,
   courseJsonLd,
   eventJsonLd,
@@ -241,7 +246,7 @@ function Hero({
           <figure className="mt-7">
             <div className="overflow-hidden rounded-[18px] bg-[#f5f5f7]">
               <ScrollScale from={1.08} to={1} className="max-h-[380px]">
-                <img src={img} alt={imageNote ? `${title} — ${imageNote}` : title} className="w-full object-cover" />
+                <img src={img} alt={imageNote ? `${title} — ${imageNote}` : title} className="max-h-[380px] w-full object-cover object-center" />
               </ScrollScale>
             </div>
             {imageNote && (
@@ -291,9 +296,11 @@ function Chip({ href, label }: { href: string; label: string }) {
 }
 
 function ExternalLink({ href, label }: { href: string; label: string }) {
+  const safe = safeHttpUrl(href);
+  if (!safe) return null;
   return (
     <a
-      href={href}
+      href={safe}
       target="_blank"
       rel="noopener noreferrer nofollow"
       className="btn btn-primary w-full"
@@ -341,20 +348,21 @@ function InstitutionDetail({
     degrees: inst.degrees,
     universities: inst.universities,
   });
+  const instMeta = getListingVerificationMeta(inst.slug);
   const place = placeLabel(inst);
-  const mapUrl = mapsSearchUrl(inst.name, inst);
-  const address = [inst.street, inst.city, inst.district].filter(Boolean).join(", ") || "Address not listed yet";
+  const mapUrl = safeHttpUrl(inst.googleMapUrl) || mapsSearchUrl(inst.name, inst);
+  const address = dedupeParts([inst.street, inst.city, inst.district]).join(", ") || "Address not listed yet";
   const sections = [
     { id: "overview", label: "Overview" },
     { id: "programs", label: "Programs & Fees" },
     { id: "degrees", label: "Degrees" },
     { id: "facilities", label: "Facilities" },
     { id: "admissions", label: "Admissions" },
+    { id: "score", label: "Objective Score" },
     { id: "fees", label: "Fees & Funding" },
     { id: "access", label: "Getting There" },
-    { id: "score", label: "Objective Score" },
-    { id: "resources", label: "Study Resources" },
     { id: "sources", label: "Sources" },
+    { id: "resources", label: "Study Resources" },
     { id: "faqs", label: "FAQs" },
     { id: "contact", label: "Contact & Map" },
   ];
@@ -377,7 +385,7 @@ function InstitutionDetail({
   }
   if (facilities.length > 0) {
     highlights.push(
-      `${facilities.length} facilities are listed: ${listWords(facilities.map((f) => String(f.title ?? "Facility")), 4)}.`,
+      `${facilities.length} ${facilities.length === 1 ? "facility is" : "facilities are"} listed: ${listWords(facilities.map((f) => String(f.title ?? "Facility")), 4)}.`,
     );
   }
   if (inst.district || inst.city) {
@@ -426,7 +434,7 @@ function InstitutionDetail({
         imageNote={cover.illustrative ? "Illustrative image — not a photograph of this campus." : null}
         logo={resolvedLogo}
         logoKind={logoKind}
-        badges={[inst.instituteType ?? "", ...inst.levels, publicVerificationLabel(inst.verificationStatus, inst.isVerified)].filter(Boolean)}
+        badges={[instMeta?.featured ? "Featured" : "", inst.instituteType ?? "", ...inst.levels, publicVerificationLabel(inst.verificationStatus, inst.isVerified)].filter(Boolean)}
       >
         <DetailActionBar
           item={{
@@ -434,7 +442,7 @@ function InstitutionDetail({
             name: inst.name,
             href: `${base}/${inst.slug}`,
             image: inst.featuredImg,
-            logo: inst.logo,
+            logo: resolvedLogo,
             district: inst.district,
             instituteType: inst.instituteType,
           }}
@@ -449,6 +457,17 @@ function InstitutionDetail({
         <div className="space-y-6 lg:col-span-2">
           <Sec id="overview" title={`About ${inst.name}`}>
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">{summary}</p>
+            {inst.description && !inst.description.includes("included in the SARAS starter directory") && (
+              <div className="mt-4">
+                <SafeHtml html={inst.description} className="text-[15px]" />
+              </div>
+            )}
+            {instMeta?.studentSupport && (
+              <div className="mt-5 rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+                <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[#6e7178]">Student support</p>
+                <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#424245]">{instMeta.studentSupport}</p>
+              </div>
+            )}
             {highlights.length > 0 && (
               <div className="mt-5 rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
                 <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[#6e7178]">
@@ -562,9 +581,9 @@ function InstitutionDetail({
                   {inst.admissionStatus === "unverified" ? "Not yet verified" : `Admissions ${inst.admissionStatus}`}
                 </dd>
                 {inst.admissionDeadline && <dd className="mt-1 text-[13px] text-[#6e7178]">Deadline: {inst.admissionDeadline}</dd>}
-                {inst.admissionUrl && (
+                {safeHttpUrl(inst.admissionUrl) && (
                   <dd className="mt-2">
-                    <a href={inst.admissionUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-[13px] font-medium text-[#1f3a93] hover:underline">
+                    <a href={safeHttpUrl(inst.admissionUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[13px] font-medium text-[#1f3a93] hover:underline">
                       Official admission page ›
                     </a>
                   </dd>
@@ -709,10 +728,10 @@ function InstitutionDetail({
                         <span className="font-medium text-[#16181d]">Verification review / expiry:</span> {formatDate(vmeta.verification.expiresAt)}
                       </li>
                     )}
-                    {inst.sourceUrl && (
+                    {safeHttpUrl(inst.sourceUrl) && (
                       <li>
                         <span className="font-medium text-[#16181d]">Primary source:</span>{" "}
-                        <a href={inst.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                        <a href={safeHttpUrl(inst.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
                           Official source
                         </a>
                       </li>
@@ -776,7 +795,7 @@ function InstitutionDetail({
                         <li key={pp.id}>
                           <Link href={`/past-papers/${pp.slug}`} className="group flex items-center justify-between gap-3 py-2.5">
                             <span className="text-[13.5px] text-[#16181d] group-hover:text-[#1f3a93]">
-                              {pp.year} · {pp.subject} — {pp.kind === "past_paper" ? "Past paper" : "Model paper"}
+                              {pp.year} · {pp.subject} — {pp.kind === "past_paper" ? "Past paper" : pp.kind === "sample_set" ? "Sample set" : "Model paper"}
                             </span>
                             <span aria-hidden className="text-[#c7c7cc] group-hover:text-[#1f3a93]">›</span>
                           </Link>
@@ -813,7 +832,8 @@ function InstitutionDetail({
                 </ul>
                 {(() => {
                   const vmeta = getListingVerificationMeta(inst.slug);
-                  const waDigits = (vmeta?.whatsapp ?? "").replace(/[^0-9]/g, "");
+                  const rawWa = (vmeta?.whatsapp ?? "").replace(/[^0-9]/g, "");
+                  const waDigits = rawWa.length === 10 && rawWa.startsWith("9") ? `977${rawWa}` : rawWa;
                   return (
                     <>
                       {waDigits && (
@@ -858,6 +878,7 @@ function InstitutionDetail({
               items={[
                 { label: "Type", value: inst.instituteType },
                 { label: "Level", value: inst.levels.join(", ") },
+                { label: "Established", value: inst.establishedYear ? String(inst.establishedYear) : null },
                 { label: "District", value: inst.district },
                 { label: "City", value: inst.city },
                 { label: "Country", value: inst.country },
@@ -869,8 +890,8 @@ function InstitutionDetail({
             </div>
             <div className="mt-5 flex flex-col gap-2">
               {inst.websiteUrl && <ExternalLink href={inst.websiteUrl} label="Visit official website" />}
-              {inst.brochure && (
-                <a href={inst.brochure} target="_blank" rel="noopener noreferrer" className="btn btn-outline w-full">
+              {safeHttpUrl(inst.brochure, { allowRelative: true }) && (
+                <a href={safeHttpUrl(inst.brochure, { allowRelative: true })} target="_blank" rel="noopener noreferrer" className="btn btn-outline w-full">
                   Download brochure
                 </a>
               )}
@@ -956,7 +977,7 @@ function UniversityDetail({ slug }: { slug: string }) {
         imageNote={cover.illustrative ? "Illustrative image — not a photograph of this campus." : null}
         logo={resolveInstitutionLogo(uni.slug, uni.logo)}
         logoKind="university"
-        badges={[uni.typeOfInstitute ?? "", uni.qsRanking ? `QS #${uni.qsRanking}` : "", uni.theRanking ? `THE ${uni.theRanking}` : ""].filter(Boolean)}
+        badges={[uni.typeOfInstitute ?? "", publicVerificationLabel(uni.verificationStatus), uni.qsRanking ? `QS #${uni.qsRanking}` : "", uni.theRanking ? `THE ${uni.theRanking}` : ""].filter(Boolean)}
       />
       <div className="container pt-6">
         <Crumbs items={[{ href: "/universities", label: "Universities" }, { label: uni.fullname }]} />
@@ -967,6 +988,7 @@ function UniversityDetail({ slug }: { slug: string }) {
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">
               {universitySummary({ fullname: uni.fullname, country: uni.country, city: uni.city, typeOfInstitute: uni.typeOfInstitute, colleges: uni.colleges.length })}
             </p>
+            {uni.description && <SafeHtml html={uni.description} className="mt-3 text-[15px]" />}
             <p className="mt-4 text-[14px] text-[#6e7178]">
               Location: {placeLabel({ city: uni.city, country: uni.country })}
             </p>
@@ -988,14 +1010,14 @@ function UniversityDetail({ slug }: { slug: string }) {
           {topDistricts.length > 0 && (
             <Sec title="Colleges by district">
               <p className="text-[14.5px] leading-relaxed text-[#424245]">
-                {uni.colleges.length} colleges are listed as affiliated to {uni.fullname} on SARAS, spread across{" "}
+                {uni.colleges.length} {uni.colleges.length === 1 ? "college is" : "colleges are"} listed as affiliated to {uni.fullname} on SARAS, spread across{" "}
                 {districtCounts.size} district{districtCounts.size === 1 ? "" : "s"}.
               </p>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {topDistricts.map(([district, n]) => (
                   <li key={district}>
                     <Link
-                      href={`/search?q=${encodeURIComponent(district)}&university=${uni.id}`}
+                      href={district === "Not listed" ? `/colleges?university=${uni.id}` : `/colleges?district=${encodeURIComponent(district)}&university=${uni.id}`}
                       className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#424245] hover:border-[#1f3a93]/40 hover:text-[#1f3a93]"
                     >
                       {district}
@@ -1035,21 +1057,18 @@ function UniversityDetail({ slug }: { slug: string }) {
               <ul className="space-y-1.5 text-[13.5px]">
                 <li>
                   <span className="font-medium text-[#16181d]">Verification status:</span>{" "}
-                  {uni.verificationStatus === "verified"
-                    ? "Verified with the university."
-                    : uni.verificationStatus === "partially_verified"
-                      ? "Partially verified."
-                      : "Not independently verified."}
+                  <strong>{publicVerificationLabel(uni.verificationStatus)}</strong>
+                  {uni.verificationStatus !== "verified" ? " — not yet independently verified." : "."}
                 </li>
                 {uni.verifiedAt && (
                   <li>
                     <span className="font-medium text-[#16181d]">Last verified:</span> {formatDate(uni.verifiedAt)}
                   </li>
                 )}
-                {uni.sourceUrl && (
+                {safeHttpUrl(uni.sourceUrl) && (
                   <li>
                     <span className="font-medium text-[#16181d]">Primary source:</span>{" "}
-                    <a href={uni.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                    <a href={safeHttpUrl(uni.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
                       Official source
                     </a>
                   </li>
@@ -1082,11 +1101,11 @@ function UniversityDetail({ slug }: { slug: string }) {
                 { label: "Postal code", value: uni.postalCode },
                 { label: "QS ranking", value: uni.qsRanking ? `#${uni.qsRanking}` : null },
                 { label: "THE ranking", value: uni.theRanking },
-                { label: "Phone", value: str(contact.phone_number) },
+                { label: "Phone", value: str(contact.phone_number ?? contact.phone) },
                 { label: "Email", value: str(contact.email) },
               ]}
             />
-            {str(contact.website_url) && <div className="mt-5"><ExternalLink href={String(contact.website_url)} label="Visit website" /></div>}
+            {str(contact.website_url ?? contact.website) && <div className="mt-5"><ExternalLink href={String(contact.website_url ?? contact.website)} label="Visit website" /></div>}
           </Card>
           <Card>
             <h3 className="mb-3 text-[15px] font-semibold text-[#1d1d1f]">Share</h3>
@@ -1127,6 +1146,7 @@ function DegreeDetail({ slug }: { slug: string }) {
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">
               {degreeSummary({ title: d.title, shortName: d.shortName, colleges: d.colleges.length, disciplines: d.disciplines.map((x) => x.title) })}
             </p>
+            {d.content ? <SafeHtml html={d.content} className="mt-4 text-[15px]" /> : d.description ? <SafeHtml html={d.description} className="mt-4 text-[15px]" /> : null}
           </Sec>
           <Sec title={`Offered by these colleges (${d.colleges.length})`}>
             {d.colleges.length === 0 ? (
@@ -1197,6 +1217,7 @@ function DisciplineDetail({ slug }: { slug: string }) {
       <div className="container space-y-8 py-8">
         <Sec title="About this discipline">
           <p className="text-[15.5px] leading-[1.75] text-[#424245]">{disciplineSummary({ title: d.title, degrees: d.degrees.length })}</p>
+          {d.content ? <SafeHtml html={d.content} className="mt-4 text-[15px]" /> : d.description ? <SafeHtml html={d.description} className="mt-4 text-[15px]" /> : null}
         </Sec>
         <div>
           <SectionTitle title="Degrees" />
@@ -1249,7 +1270,9 @@ function ProgramDetail({ slug }: { slug: string }) {
               courseMode: p.deliveryMode || "On-site",
               courseWorkLanguage: p.language || "English",
             },
-            provider: { "@id": `${canonical("/")}` },
+            provider: universities[0]?.fullname
+              ? { "@type": "CollegeOrUniversity", name: String(universities[0].fullname) }
+              : { "@id": `${canonical("/")}/#organization` },
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
@@ -1498,6 +1521,24 @@ function ScholarshipDetail({ slug }: { slug: string }) {
       <TwoCol>
         <article className="rounded-[18px] border border-black/[0.07] bg-white p-6 md:p-8 lg:col-span-2">
           <p className="text-[15.5px] leading-[1.75] text-[#424245]">{scholarshipSummary({ name: sc.name, category: sc.category, amount: sc.amount, deadline: sc.applicationDeadline })}</p>
+          {sc.description && <SafeHtml html={sc.description} className="mt-4 text-[15px]" />}
+          {(() => {
+            const src = getResourceSourceMeta("scholarship", sc.slug);
+            if (!src || (!src.sourceReference && !safeHttpUrl(src.sourceUrl))) return null;
+            return (
+              <p className="mt-6 border-t border-black/[0.07] pt-4 text-[12.5px] text-[#6e7178]">
+                <span className="font-medium text-[#424245]">Source:</span> {src.sourceReference || "Official notice"}
+                {safeHttpUrl(src.sourceUrl) && (
+                  <>
+                    {" · "}
+                    <a href={safeHttpUrl(src.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                      View official notice ↗
+                    </a>
+                  </>
+                )}
+              </p>
+            );
+          })()}
         </article>
         <Aside>
           <Card>
@@ -1518,20 +1559,26 @@ function ConsultancyDetail({ slug }: { slug: string }) {
   if (!c) notFound();
   const courses = list(c.courses);
   const embed = youtubeEmbed(c.videoUrl);
-  const address = [c.street, c.location, c.city, c.district, c.country].filter(Boolean).join(", ");
+  const address = dedupeParts([c.street, c.location, c.city, c.district, c.country]).join(", ");
+  const consMeta = getListingVerificationMeta(c.slug);
+  const consVerifStatus = c.isVerified
+    ? "verified"
+    : consMeta?.verification.status === "verified"
+      ? "unverified"
+      : consMeta?.verification.status;
   return (
     <>
       <JsonLd
         data={[
           {
             "@context": "https://schema.org",
-            "@type": "EducationalOrganization",
+            "@type": "Organization",
             name: c.title,
             description: excerpt(c.metaDescription ?? c.description, 300),
             url: canonical(`/consultancy/${c.slug}`),
-            image: imageSrc(c.featuredImage) || undefined,
-            logo: imageSrc(c.logo) || undefined,
-            sameAs: c.websiteUrl ? [c.websiteUrl] : undefined,
+            image: canonicalImage(c.featuredImage),
+            logo: canonicalImage(c.logo),
+            sameAs: safeHttpUrl(c.websiteUrl) ? [safeHttpUrl(c.websiteUrl)] : undefined,
             telephone: c.contact || undefined,
             address: {
               "@type": "PostalAddress",
@@ -1549,7 +1596,7 @@ function ConsultancyDetail({ slug }: { slug: string }) {
           ]),
         ]}
       />
-      <Hero title={c.title} subtitle={[c.destination, c.city].filter(Boolean).join(" · ") || "Education consultancy"} image={c.featuredImage} logo={resolveInstitutionLogo(c.slug, c.logo)} logoKind="consultancy" badges={[c.isVerified ? "Verified" : "", c.pinned ? "Pinned" : ""].filter(Boolean)} />
+      <Hero title={c.title} subtitle={[c.destination, c.city].filter(Boolean).join(" · ") || "Education consultancy"} image={c.featuredImage} logo={resolveInstitutionLogo(c.slug, c.logo)} logoKind="consultancy" badges={[c.pinned ? "Featured" : "", publicVerificationLabel(consVerifStatus, c.isVerified)].filter(Boolean)} />
       <div className="container pt-6">
         <Crumbs items={[{ href: "/consultancy", label: "Consultancies" }, { label: c.title }]} />
       </div>
@@ -1557,6 +1604,7 @@ function ConsultancyDetail({ slug }: { slug: string }) {
         <div className="space-y-6 lg:col-span-2">
           <Sec title="Overview">
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">{consultancySummary({ title: c.title, city: c.city, destination: c.destination })}</p>
+            {c.description && <SafeHtml html={c.description} className="mt-4 text-[15px]" />}
           </Sec>
           {courses.length > 0 && (
             <Sec title="Courses & services">
@@ -1585,10 +1633,20 @@ function ConsultancyDetail({ slug }: { slug: string }) {
                   <strong>Important:</strong> SARAS is a discovery platform and does not provide counselling or guarantee admissions, scholarships, or visas. SARAS does not claim to have verified any consultancy licence unless explicitly marked verified below after inspecting supporting evidence.
                 </p>
                 <div className="mb-4 flex flex-wrap gap-2">
-                  <Badge tone={c.isVerified ? "green" : "gray"}>{publicVerificationLabel(vmeta?.verification.status, c.isVerified)}</Badge>
-                  <Badge tone={ev?.licenceVerified ? "green" : "gray"}>
-                    {ev?.licenceVerified ? "Licence verified" : "Licence not independently verified"}
-                  </Badge>
+                  <Badge tone={c.isVerified ? "green" : "gray"}>{publicVerificationLabel(consVerifStatus, c.isVerified)}</Badge>
+                  {(() => {
+                    const licExpired = Boolean(ev?.licenceValidUntil && ev.licenceValidUntil < todayStr());
+                    const licActive = Boolean(ev?.licenceVerified && !licExpired);
+                    return (
+                      <Badge tone={licActive ? "green" : "gray"}>
+                        {licActive
+                          ? "Licence verified"
+                          : ev?.licenceVerified && licExpired
+                            ? "Licence expired — re-verification needed"
+                            : "Licence not independently verified"}
+                      </Badge>
+                    );
+                  })()}
                 </div>
                 <Facts
                   items={[
@@ -1653,13 +1711,18 @@ function ShortCourseDetail({ slug }: { slug: string }) {
             name: c.title,
             description: excerpt(c.metaDescription ?? c.description, 300),
             url: canonical(`/short-term-courses/${c.slug}`),
-            image: imageSrc(c.thumbnailImage) || undefined,
-            provider: { "@type": "Organization", name: c.institutionName || "SARAS" },
+            image: canonicalImage(c.thumbnailImage),
+            provider: c.institutionName ? { "@type": "Organization", name: c.institutionName } : undefined,
             inLanguage: "English",
             courseMode: c.courseType || "On-site",
             timeRequired: c.duration || undefined,
-            offers: c.price
-              ? { "@type": "Offer", price: c.price, priceCurrency: "NPR", availability: "https://schema.org/InStock" }
+            offers: c.price && /^\d[\d,.]*$/.test(c.price.replace(/^(npr|rs\.?)\s*/i, "").trim())
+              ? {
+                  "@type": "Offer",
+                  price: Number(c.price.replace(/^(npr|rs\.?)\s*/i, "").replace(/,/g, "").trim()),
+                  priceCurrency: "NPR",
+                  availability: "https://schema.org/InStock",
+                }
               : undefined,
           },
           breadcrumbJsonLd([
@@ -1677,8 +1740,10 @@ function ShortCourseDetail({ slug }: { slug: string }) {
         <div className="space-y-6 lg:col-span-2">
           <Sec title="About the course">
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">
-              {c.title}{c.institutionName ? ` is offered by ${c.institutionName}` : ""}{c.duration ? ` over ${c.duration}` : ""}. Confirm the schedule, fee and certificate with the provider before you enrol.
+              {c.title}{c.institutionName ? ` is offered by ${c.institutionName}` : ""}{c.duration ? ` (typical duration: ${c.duration})` : ""}. Confirm the schedule, fee and certificate with the provider before you enrol.
             </p>
+            {c.description && <SafeHtml html={c.description} className="mt-4 text-[15px]" />}
+            {c.content && <SafeHtml html={c.content} className="mt-4 text-[15px]" />}
           </Sec>
         </div>
         <Aside>
@@ -1688,7 +1753,7 @@ function ShortCourseDetail({ slug }: { slug: string }) {
                 { label: "Institution", value: c.institutionName },
                 { label: "Location", value: c.location },
                 { label: "Duration", value: c.duration },
-                { label: "Price", value: c.price ? `NPR ${c.price}` : null },
+                { label: "Price", value: formatPriceLabel(c.price) || null },
                 { label: "Class time", value: c.classTime },
                 { label: "Class days", value: c.classDays },
                 { label: "Start date", value: c.startDate },
@@ -1709,7 +1774,8 @@ function ShortCourseDetail({ slug }: { slug: string }) {
 function ExamDetail({ slug }: { slug: string }) {
   const e = getExam(slug);
   if (!e) notFound();
-  const pastLink = e.pastQuestion && imageSrc(e.pastQuestion) ? e.pastQuestion : null;
+  const pastLink = safeHttpUrl(e.pastQuestion, { allowRelative: true }) ?? null;
+  const examSrc = getResourceSourceMeta("exam", e.slug);
   return (
     <>
       <JsonLd
@@ -1730,7 +1796,26 @@ function ExamDetail({ slug }: { slug: string }) {
         <div className="space-y-6 lg:col-span-2">
           <Sec title="Overview">
             <p className="text-[15.5px] leading-[1.75] text-[#424245]">{examSummary({ title: e.title, conductedBy: e.conductedBy, examDate: e.examDate, closingDate: e.closingDate })}</p>
+            {e.description && <SafeHtml html={e.description} className="mt-4 text-[15px]" />}
+            {examSrc && (examSrc.sourceReference || safeHttpUrl(examSrc.sourceUrl)) && (
+              <p className="mt-5 border-t border-black/[0.07] pt-4 text-[12.5px] text-[#6e7178]">
+                <span className="font-medium text-[#424245]">Source:</span> {examSrc.sourceReference || "Official notice"}
+                {safeHttpUrl(examSrc.sourceUrl) && (
+                  <>
+                    {" · "}
+                    <a href={safeHttpUrl(examSrc.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                      View official notice ↗
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
           </Sec>
+          {e.syllabus && (
+            <Sec title="Syllabus">
+              <SafeHtml html={e.syllabus} className="text-[15px]" />
+            </Sec>
+          )}
         </div>
         <Aside>
           <Card>
@@ -1764,23 +1849,29 @@ function ExamDetail({ slug }: { slug: string }) {
 function VacancyDetail({ slug }: { slug: string }) {
   const v = getVacancy(slug);
   if (!v) notFound();
+  const meta = getJobMeta(v.slug);
+  const preview = isPreviewJob({ ...v, isSample: meta?.isSample });
+  const pdfHref = safeHttpUrl(v.pdfFile, { allowRelative: true });
+  const applyHref = safeHttpUrl(meta?.applyUrl);
   return (
     <>
       <JsonLd
         data={[
-          jobPostingJsonLd({
-            slug: v.slug,
-            title: v.title,
-            organization: v.organization,
-            description: v.description,
-            content: v.content,
-            location: null,
-            jobType: v.jobType,
-            workMode: v.workMode,
-            stipend: v.stipend,
-            deadline: v.deadline,
-            createdAt: v.createdAt ? v.createdAt.toISOString() : null,
-          }),
+          preview
+            ? null
+            : jobPostingJsonLd({
+                slug: v.slug,
+                title: v.title,
+                organization: v.organization,
+                description: v.description,
+                content: v.content,
+                location: v.location,
+                jobType: v.jobType,
+                workMode: v.workMode,
+                stipend: v.stipend,
+                deadline: v.deadline,
+                createdAt: v.createdAt ? v.createdAt.toISOString() : null,
+              }),
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
             { name: "Student Jobs & Internships", path: "/jobs" },
@@ -1788,23 +1879,60 @@ function VacancyDetail({ slug }: { slug: string }) {
           ]),
         ]}
       />
-      <Hero title={v.title} subtitle={v.organization ?? "SARAS"} image={v.featuredImage} badges={[v.jobType ?? "", v.workMode ?? "", v.stipend ?? ""].filter(Boolean)} />
+      <Hero
+        title={v.title}
+        subtitle={v.organization ?? "SARAS"}
+        image={v.featuredImage}
+        badges={[meta?.sponsored ? "Sponsored" : "", preview ? "Sample preview" : "", v.jobType ?? "", v.workMode ?? "", v.stipend ?? ""].filter(Boolean)}
+      />
       <div className="container pt-6">
-        <Crumbs items={[{ href: "/vacancies", label: "Vacancies" }, { label: v.title }]} />
+        <Crumbs items={[{ href: "/jobs", label: "Jobs & Internships" }, { label: v.title }]} />
       </div>
       <TwoCol>
         <article className="rounded-[18px] border border-black/[0.07] bg-white p-6 md:p-8 lg:col-span-2">
-          {v.content ? <SafeHtml html={v.content} /> : <p className="text-sm text-[#424245]">{v.description}</p>}
-          {v.pdfFile && (
-            <a href={v.pdfFile} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-8">
+          {preview && (
+            <p className="mb-5 rounded-[12px] border border-[#b88c3e]/30 bg-[#fdf8ee] px-4 py-3 text-[13px] leading-relaxed text-[#6d5423]">
+              This is a sample/preview listing shown to illustrate the SARAS format. It is not a live vacancy and is not accepting applications.
+            </p>
+          )}
+          {v.content ? <SafeHtml html={v.content} /> : <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#424245]">{v.description}</p>}
+          {pdfHref && (
+            <a href={pdfHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-8">
               Download job description
             </a>
           )}
         </article>
         <Aside>
           <Card>
-            <Facts items={[{ label: "Organisation", value: v.organization }, { label: "Posted", value: formatDate(v.createdAt) }]} />
-            <p className="mt-4 text-xs text-[#86868b]">Apply via the contact form — <Link href="/contact" className="font-semibold text-[#1f3a93]">contact us</Link>.</p>
+            <Facts
+              items={[
+                { label: "Organisation", value: v.organization },
+                { label: "Category", value: v.category },
+                { label: "Location", value: v.location ?? (v.workMode === "Remote" ? "Nepal (remote)" : null) },
+                { label: "Experience", value: meta?.experience || null },
+                { label: "Deadline", value: formatDate(v.deadline) || v.deadline },
+                { label: "Posted", value: formatDate(v.createdAt) },
+              ]}
+            />
+            {preview ? (
+              <p className="mt-4 text-xs leading-relaxed text-[#8b6829]">
+                Preview only — applications are disabled for sample records.
+              </p>
+            ) : (
+              <div className="mt-5 flex flex-col gap-2">
+                {applyHref && <ExternalLink href={applyHref} label="Apply on employer site" />}
+                {meta?.applyEmail && (
+                  <a href={`mailto:${meta.applyEmail}?subject=${encodeURIComponent(`Application: ${v.title}`)}`} className="btn btn-outline w-full">
+                    Apply by email
+                  </a>
+                )}
+                {!applyHref && !meta?.applyEmail && (
+                  <p className="text-xs text-[#86868b]">
+                    Enquire via the contact form — <Link href={`/contact?subject=${encodeURIComponent(`Job enquiry: ${v.title}`)}`} className="font-semibold text-[#1f3a93]">contact us</Link>.
+                  </p>
+                )}
+              </div>
+            )}
           </Card>
         </Aside>
       </TwoCol>

@@ -1,5 +1,6 @@
 // Shared, framework-agnostic site configuration (safe to import from client and server).
 // Navigation, footer, section copy and SEO metadata for SARAS.
+import createDOMPurify from "dompurify";
 
 export const SITE = {
   name: "SARAS",
@@ -128,39 +129,39 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   "suggested-colleges": SUGGESTED_COLLEGES_META,
   "top-colleges": SUGGESTED_COLLEGES_META,
   schools: {
-    title: "+2 Schools in Nepal 2026 — Science, Management & A-Levels",
+    title: "Schools & +2 in Nepal — Science, Management & A-Levels",
     description:
-      "Browse 85+ higher secondary schools in Nepal for +2 Science, Management, Humanities, Law and A-Levels with fees, boards, streams and admission details.",
+      "Browse schools, preschools and +2 higher secondary institutions in Nepal by province, district, stage and ownership, with clearly labelled verification status.",
     h1: "Schools in Nepal",
     eyebrow: "School directory",
     intro:
-      "After SEE, compare +2 and A-Level schools across Nepal — streams, fee structures, placement records and campus facilities in one place.",
+      "Compare schools, preschools and +2 or A-Level pathways across Nepal — stages, locations, published programmes and verification status in one place.",
     banner: "/images/edu-school-plus2.jpg",
-    bannerAlt: "Nepali higher secondary school students walking through a sunlit school courtyard",
-    keywords: ["+2 colleges in nepal", "best school after SEE", "A level schools nepal", "science +2 kathmandu"],
+    bannerAlt: "Illustrative photograph of higher secondary school students in a courtyard",
+    keywords: ["+2 schools in nepal", "schools after SEE", "A level schools nepal", "science +2 kathmandu"],
   },
   universities: {
-    title: "Universities in Nepal & Abroad — Programs, Rankings, Affiliations",
+    title: "Universities in Nepal — Programs & Affiliations",
     description:
-      "Explore 49 universities in Nepal and overseas: Tribhuvan, Kathmandu, Purbanchal and more, with QS rankings, programs offered and affiliated colleges.",
+      "Explore universities in Nepal including Tribhuvan, Kathmandu, Purbanchal and Pokhara University, with locations, programs and affiliated colleges listed on SARAS.",
     h1: "Universities",
     eyebrow: "University directory",
     intro:
-      "Affiliating universities in Nepal and partner institutions abroad — see rankings, programs, and every college affiliated to each university.",
+      "Affiliating universities in Nepal — explore locations, verification status, objective scores and the colleges linked to each university on SARAS.",
     banner: "/images/edu-abroad.jpg",
-    bannerAlt: "Sunlit university colonnade overlooking a quiet quadrangle lawn",
-    keywords: ["universities in nepal", "tribhuvan university", "kathmandu university", "QS ranking nepal"],
+    bannerAlt: "Illustrative photograph of a sunlit university colonnade and quadrangle lawn",
+    keywords: ["universities in nepal", "tribhuvan university", "kathmandu university", "university affiliation nepal"],
   },
   degree: {
     title: "Degrees & Courses in Nepal | BSc CSIT, BIT, BBA, MBA, MBBS",
     description:
-      "Explore 149 bachelor's and master's degrees in Nepal — eligibility, duration, fees and the colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
+      "Explore bachelor's and master's degrees in Nepal — overview, duration, related disciplines and listed colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
     h1: "Degrees & courses",
     eyebrow: "Degree catalogue",
     intro:
-      "Every undergraduate and postgraduate degree in Nepal, with the colleges that offer it, entry requirements and typical fee ranges.",
+      "Undergraduate and postgraduate degrees listed on SARAS, with related disciplines and the colleges offering each degree.",
     banner: "/images/edu-convocation.jpg",
-    bannerAlt: "University graduates in academic gowns celebrating on a sunlit campus lawn",
+    bannerAlt: "Illustrative photograph of university graduates in academic gowns",
     keywords: ["BSc CSIT", "BIT nepal", "BBA course", "MBA in nepal", "MBBS eligibility", "degree courses nepal"],
   },
   disciplines: {
@@ -175,12 +176,12 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
     keywords: ["fields of study nepal", "IT courses", "engineering disciplines", "medical courses nepal"],
   },
   programs: {
-    title: "University Programs in Nepal — Duration, Fees & Eligibility",
+    title: "Academic Programs in Nepal — Duration, Curriculum & Eligibility",
     description:
-      "Search 282 university programs in Nepal with duration, credits, delivery mode, eligibility, curriculum and career outcomes by university and degree.",
+      "Search academic program guides in Nepal covering +2, A-Levels, bachelor's and master's study, with duration, delivery mode, curriculum and career pathways.",
     h1: "Academic programs",
     eyebrow: "Program catalogue",
-    intro: "Program-level detail for Nepali universities: duration, credits, eligibility, curriculum, delivery mode and career pathways.",
+    intro: "Program-level guides for Nepal: duration, delivery mode, eligibility guidance, curriculum overview and career pathways.",
     banner: "/images/study-minimal.jpg",
     bannerAlt: "Minimal study desk with notebook and laptop in a sunlit library",
     keywords: ["university programs nepal", "program eligibility", "semester system nepal"],
@@ -232,10 +233,10 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   consultancy: {
     title: "Study Abroad Consultancies in Nepal — Listed & Compared",
     description:
-      "Compare education consultancies in Nepal for study abroad, with their listed destinations, services and contact details.",
+      "Compare education consultancies in Nepal for study abroad, with listed destinations, licence verification status and contact details.",
     h1: "Study abroad consultancies",
-    eyebrow: "Study abroad partners",
-    intro: "Education consultancies in Nepal with their destinations, listed services and contact details. Ask every provider for written terms.",
+    eyebrow: "Study abroad directory",
+    intro: "Education consultancies in Nepal with listed destinations, licence status and services. SARAS does not provide counselling; ask every provider for written terms.",
     banner: "/images/edu-abroad.jpg",
     bannerAlt: "International university quadrangle in soft morning mist",
     keywords: ["study abroad consultancy nepal", "education consultancy kathmandu", "study in australia nepal"],
@@ -367,13 +368,13 @@ export const LEGAL_PAGES: Record<string, { title: string; configKey: string; des
 /** Tool, career and static pages — same SEO structure as listing pages. */
 export const TOOL_PAGES: Record<string, ListPageMeta> = {
   jobs: {
-    title: "Student Jobs & Internships in Nepal 2026 — Paid, Part-Time",
+    title: "Student Jobs & Internships in Nepal — Internships & Part-Time",
     description:
-      "Browse paid internships, student part-time roles, research fellowships and fresher roles in Nepal. Employers can list their opportunities on SARAS.",
+      "Explore internships, student part-time roles, research fellowships and entry-level opportunities in Nepal. Sample preview records are clearly labelled.",
     h1: "Student jobs & internships",
     eyebrow: "Careers & early talent",
     intro:
-      "Internships, part-time roles that fit around classes, research fellowships and entry-level roles, each listed by the employer that offers it.",
+      "Internships, part-time roles that fit around classes, research fellowships and entry-level roles. Sample preview listings are clearly marked and do not accept applications.",
     banner: "/images/edu-careers.jpg",
     bannerAlt: "Two young graduate interns collaborating over drawings and a laptop in a sunlit studio",
     keywords: ["student jobs nepal", "internships kathmandu", "part time job for students", "freshers jobs nepal"],
@@ -477,9 +478,9 @@ export const STATIC_PAGES: Record<string, ListPageMeta> = {
     keywords: ["contact saras", "education helpline nepal"],
   },
   membership: {
-    title: "List Your College or School on SARAS — Membership & Pricing",
+    title: "List Your College or School on SARAS — Listings & Partnerships",
     description:
-      "Partner with SARAS to publish your college or school profile, programs, fees and admission notices to thousands of Nepali students every month.",
+      "Request a free basic listing or submit verified updates for your school, college, university or organization on SARAS, and enquire about clearly labelled advertising.",
     h1: "For institutions",
     eyebrow: "Partnerships",
     intro: "Publish your profile, programmes, fee structure and admission dates where Nepali students are already searching.",
@@ -510,15 +511,37 @@ export function txt(v: unknown): string {
   return v === null || v === undefined ? "" : String(v);
 }
 
+function decodeBasicEntities(input: string): string {
+  return input
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&#(\d+);?/g, (_, dec: string) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&ldquo;/gi, "“")
+    .replace(/&rdquo;/gi, "”")
+    .replace(/&lsquo;/gi, "‘")
+    .replace(/&rsquo;/gi, "’")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&mdash;/gi, "—")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
 export function stripHtml(html: string | null | undefined): string {
-  return (html ?? "")
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+  const withoutTags = (html ?? "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, " ")
+    .replace(/<style\b[\s\S]*?(?:<\/style\s*>|$)/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  return decodeBasicEntities(withoutTags).replace(/\s+/g, " ").trim();
 }
 
 export function excerpt(html: string | null | undefined, max = 160): string {
@@ -526,31 +549,280 @@ export function excerpt(html: string | null | undefined, max = 160): string {
   return plain.length > max ? `${plain.slice(0, max).trimEnd()}…` : plain;
 }
 
-/**
- * Removes scripts, inline event handlers and javascript: URLs from CMS HTML, and
- * demotes any imported <h1> so each page keeps exactly one H1 for SEO and screen readers.
- */
-export function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
-    .replace(/(href|src)\s*=\s*"\s*javascript:[^"]*"/gi, '$1="#"')
-    .replace(/<h1(\s[^>]*)?>/gi, "<h2$1>")
-    .replace(/<\/h1>/gi, "</h2>");
-}
+const SAFE_RASTER_DATA_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /**
- * Returns an image URL only when it is hosted by SARAS itself (a path beginning with "/").
- * Remote images are never hot-linked: third-party photographs and logos are not used
- * without a licence on file.
+ * Returns an image URL only when it is hosted locally by SARAS (a path beginning with "/")
+ * or is a strictly validated raster base64 data URL (PNG/JPEG/WebP, never SVG) uploaded in
+ * the browser-prototype Super Admin. Remote images are never hot-linked.
  */
 export function imageSrc(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
   const u = url.trim();
-  if (!u.startsWith("/") || u.startsWith("//") || u.includes("..")) return undefined;
+  if (SAFE_RASTER_DATA_RE.test(u)) return u;
+  if (!u.startsWith("/") || u.startsWith("//") || u.includes("..") || u.includes("\\")) return undefined;
   return u.replace(/ /g, "%20");
+}
+
+/** Validates an external HTTP(S) URL or a safe single-slash local path (e.g. /uploads/...). */
+export function safeHttpUrl(url: string | null | undefined, opts?: { allowRelative?: boolean }): string | undefined {
+  if (!url) return undefined;
+  const decoded = decodeBasicEntities(url).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!decoded) return undefined;
+  if (opts?.allowRelative && decoded.startsWith("/") && !decoded.startsWith("//") && !decoded.includes("..") && !decoded.includes("\\")) {
+    return decoded.replace(/ /g, "%20");
+  }
+  try {
+    const parsed = new URL(decoded);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.toString();
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Validates a link href, allowing http(s), mailto, tel, in-page #anchors, and safe local / paths. */
+export function safeHref(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const decoded = decodeBasicEntities(url).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!decoded) return undefined;
+  if (decoded.startsWith("#")) return decoded;
+  if (decoded.startsWith("/") && !decoded.startsWith("//") && !decoded.includes("\\")) return decoded;
+  try {
+    const parsed = new URL(decoded);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:" || parsed.protocol === "tel:") {
+      return decoded;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const ALLOWED_HTML_TAGS = [
+  "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6",
+  "ul", "ol", "li", "dl", "dt", "dd",
+  "strong", "b", "em", "i", "u", "s", "small", "sub", "sup", "mark", "code", "pre", "blockquote",
+  "a", "img", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
+  "span", "div", "figure", "figcaption",
+];
+const ALLOWED_TAG_SET = new Set(ALLOWED_HTML_TAGS);
+const VOID_TAG_SET = new Set(["br", "hr", "img"]);
+const DROP_CONTENT_TAGS = new Set([
+  "script", "style", "iframe", "object", "embed", "applet", "svg", "math",
+  "noscript", "noembed", "noframes", "template", "textarea", "title", "xmp", "xml", "head",
+]);
+const ALLOWED_ATTRS_BY_TAG: Record<string, Set<string>> = {
+  a: new Set(["href", "title", "target", "rel"]),
+  img: new Set(["src", "alt", "title", "width", "height", "loading"]),
+  td: new Set(["colspan", "rowspan"]),
+  th: new Set(["colspan", "rowspan", "scope"]),
+  ol: new Set(["start", "type"]),
+};
+
+function escapeAttr(val: string): string {
+  return val.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * Strict allowlist HTML sanitizer used when no real browser DOM is available (e.g. SSR/Node).
+ * Strips dangerous elements and their bodies, removes all unapproved tags/attributes (including
+ * unquoted event handlers and entity-encoded javascript:/data: URLs), and demotes <h1> to <h2>.
+ */
+function sanitizeHtmlAllowlist(input: string): string {
+  let out = "";
+  let i = 0;
+  const len = input.length;
+
+  while (i < len) {
+    const lt = input.indexOf("<", i);
+    if (lt === -1) {
+      out += input.slice(i);
+      break;
+    }
+    out += input.slice(i, lt);
+
+    // Comments: <!-- ... -->
+    if (input.startsWith("<!--", lt)) {
+      const end = input.indexOf("-->", lt + 4);
+      i = end === -1 ? len : end + 3;
+      continue;
+    }
+    // Declarations / CDATA / processing instructions: <! ... > or <? ... >
+    if (input[lt + 1] === "!" || input[lt + 1] === "?") {
+      const end = input.indexOf(">", lt + 2);
+      i = end === -1 ? len : end + 1;
+      continue;
+    }
+
+    // Parse tag opening or closing
+    let pos = lt + 1;
+    const isClosing = input[pos] === "/";
+    if (isClosing) pos += 1;
+    const nameStart = pos;
+    while (pos < len && /[A-Za-z0-9:-]/.test(input[pos])) pos += 1;
+    const rawName = input.slice(nameStart, pos).toLowerCase();
+
+    if (!rawName || !/^[a-z]/.test(rawName)) {
+      out += "&lt;";
+      i = lt + 1;
+      continue;
+    }
+
+    // Scan to closing '>' while respecting single/double-quoted attribute values
+    const attrs: [string, string][] = [];
+    let selfClosing = false;
+    let closed = false;
+    while (pos < len) {
+      while (pos < len && /\s/.test(input[pos])) pos += 1;
+      if (pos >= len) break;
+      const ch = input[pos];
+      if (ch === ">") {
+        pos += 1;
+        closed = true;
+        break;
+      }
+      if (ch === "/") {
+        selfClosing = true;
+        pos += 1;
+        continue;
+      }
+      const attrStart = pos;
+      while (pos < len && !/[\s=/>]/.test(input[pos])) pos += 1;
+      const attrName = input.slice(attrStart, pos).toLowerCase();
+      while (pos < len && /\s/.test(input[pos])) pos += 1;
+      let attrVal = "";
+      if (input[pos] === "=") {
+        pos += 1;
+        while (pos < len && /\s/.test(input[pos])) pos += 1;
+        const quote = input[pos];
+        if (quote === '"' || quote === "'") {
+          pos += 1;
+          const valStart = pos;
+          while (pos < len && input[pos] !== quote) pos += 1;
+          attrVal = input.slice(valStart, pos);
+          if (pos < len && input[pos] === quote) pos += 1;
+        } else {
+          const valStart = pos;
+          while (pos < len && !/[\s>]/.test(input[pos])) pos += 1;
+          attrVal = input.slice(valStart, pos);
+        }
+      }
+      if (attrName) attrs.push([attrName, attrVal]);
+    }
+
+    if (!closed) {
+      // Unterminated tag at EOF — drop safely.
+      break;
+    }
+
+    if (DROP_CONTENT_TAGS.has(rawName)) {
+      if (!isClosing && !selfClosing && rawName !== "embed") {
+        const closeRe = new RegExp(`<\\s*/\\s*${rawName}\\b[^>]*>`, "ig");
+        closeRe.lastIndex = pos;
+        const m = closeRe.exec(input);
+        i = m ? m.index + m[0].length : len;
+      } else {
+        i = pos;
+      }
+      continue;
+    }
+
+    i = pos;
+    if (!ALLOWED_TAG_SET.has(rawName)) continue;
+
+    const tag = rawName === "h1" ? "h2" : rawName;
+    if (isClosing) {
+      if (!VOID_TAG_SET.has(tag)) out += `</${tag}>`;
+      continue;
+    }
+
+    const allowedAttrs = ALLOWED_ATTRS_BY_TAG[tag];
+    const cleanAttrs: string[] = [];
+    let isBlank = false;
+    let hasSafeSrc = false;
+
+    if (allowedAttrs) {
+      for (const [k, rawVal] of attrs) {
+        if (!allowedAttrs.has(k)) continue;
+        const val = decodeBasicEntities(rawVal).trim();
+        if (tag === "a" && k === "href") {
+          const safe = safeHref(val);
+          if (safe) cleanAttrs.push(`href="${escapeAttr(safe)}"`);
+        } else if (tag === "a" && k === "target") {
+          if (val === "_blank") {
+            isBlank = true;
+            cleanAttrs.push('target="_blank"');
+          }
+        } else if (tag === "a" && k === "rel") {
+          continue; // enforced below when target="_blank"
+        } else if (tag === "img" && k === "src") {
+          const safe = imageSrc(val);
+          if (safe) {
+            hasSafeSrc = true;
+            cleanAttrs.push(`src="${escapeAttr(safe)}"`);
+          }
+        } else if (k === "colspan" || k === "rowspan" || k === "start" || k === "width" || k === "height") {
+          if (/^\d{1,4}$/.test(val)) cleanAttrs.push(`${k}="${val}"`);
+        } else if (k === "loading") {
+          if (val === "lazy" || val === "eager") cleanAttrs.push(`loading="${val}"`);
+        } else if (k === "scope") {
+          if (val === "col" || val === "row" || val === "colgroup" || val === "rowgroup") cleanAttrs.push(`scope="${val}"`);
+        } else if (k === "type") {
+          if (/^[1aAiI]$/.test(val)) cleanAttrs.push(`type="${val}"`);
+        } else {
+          cleanAttrs.push(`${k}="${escapeAttr(val)}"`);
+        }
+      }
+    }
+
+    if (tag === "img" && !hasSafeSrc) continue;
+    if (tag === "a" && isBlank) cleanAttrs.push('rel="noopener noreferrer"');
+
+    const attrStr = cleanAttrs.length ? ` ${cleanAttrs.join(" ")}` : "";
+    out += VOID_TAG_SET.has(tag) ? `<${tag}${attrStr} />` : `<${tag}${attrStr}>`;
+  }
+
+  return out;
+}
+
+let cachedPurify: ReturnType<typeof createDOMPurify> | null = null;
+
+function getBrowserPurify(): ReturnType<typeof createDOMPurify> | null {
+  if (
+    typeof window === "undefined" ||
+    typeof window.DOMParser !== "function" ||
+    typeof document === "undefined" ||
+    document.nodeType !== 9 ||
+    typeof document.implementation?.createHTMLDocument !== "function"
+  ) {
+    return null;
+  }
+  if (!cachedPurify) {
+    const instance = createDOMPurify(window);
+    if (!instance.isSupported) return null;
+    cachedPurify = instance;
+  }
+  return cachedPurify;
+}
+
+/**
+ * Sanitizes CMS/admin HTML using DOMPurify (in real browsers) plus a strict allowlist
+ * tokenizer (in both SSR and browser), and demotes <h1> to <h2> so each page keeps one H1.
+ */
+export function sanitizeHtml(html: string): string {
+  if (!html) return "";
+  const purify = getBrowserPurify();
+  const pre = purify
+    ? purify.sanitize(html, {
+        ALLOWED_TAGS: ALLOWED_HTML_TAGS,
+        ALLOWED_ATTR: ["href", "title", "target", "rel", "src", "alt", "width", "height", "loading", "colspan", "rowspan", "scope", "start", "type"],
+        ALLOW_DATA_ATTR: false,
+        FORBID_TAGS: [...DROP_CONTENT_TAGS, "form", "input", "button", "select", "option", "base", "meta", "link"],
+        FORBID_ATTR: ["style", "srcdoc", "formaction"],
+      })
+    : html;
+  return sanitizeHtmlAllowlist(pre);
 }
 
 export function youtubeEmbed(url: string | null | undefined): string | null {
@@ -585,11 +857,54 @@ export function parseFaq(raw: string | null | undefined): FaqItem[] {
   }
 }
 
-/** Builds a query string href, dropping empty values. */
+/** Formats a date string with a prefix only when it is an actual parseable date. */
+export function formatDateLabel(raw: string | null | undefined, prefix: string): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  const formatted = formatDate(value);
+  if (formatted) return `${prefix} ${formatted}`;
+  return value;
+}
+
+/** Formats a price string in NPR without duplicating "NPR" or prefixing non-numeric guidance. */
+export function formatPriceLabel(raw: string | null | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  if (/^(npr|rs\.?|रु)\b/i.test(value)) return value;
+  if (/^\d[\d,.]*(\s*[-–]\s*\d[\d,.]*)?$/.test(value)) return `NPR ${value}`;
+  return value;
+}
+
+/** Joins non-empty address/location segments while removing case-insensitive duplicates. */
+export function dedupeParts(parts: (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    const clean = (part ?? "").trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+/** Identifies sample/preview job records that are not live employer vacancies. */
+export function isPreviewJob(job: { slug?: string | null; title?: string | null; organization?: string | null; isSample?: boolean }): boolean {
+  if (job.isSample) return true;
+  if ((job.slug ?? "").startsWith("preview-")) return true;
+  if (/^preview:/i.test((job.title ?? "").trim())) return true;
+  return /sample listing/i.test(job.organization ?? "");
+}
+
+/** Builds a query string href, dropping empty values and default page=1 (while preserving id=1 filters). */
 export function qsHref(pathname: string, params: Record<string, string | number | undefined | null>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== "" && v !== 1 && v !== "1") sp.set(k, String(v));
+    if (v === undefined || v === null || v === "") continue;
+    if (k === "page" && (v === 1 || v === "1")) continue;
+    sp.set(k, String(v));
   }
   const s = sp.toString();
   return s ? `${pathname}?${s}` : pathname;

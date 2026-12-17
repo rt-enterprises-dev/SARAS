@@ -5,17 +5,20 @@
 // on each click. Advertising never changes an institution's academic score or verification.
 import { useEffect, useRef, useState } from "react";
 import { pickCampaign, recordClick, recordImpression, type Campaign, type Placement } from "@/lib/admin-store";
+import { useAdminSync } from "@/components/admin/ui";
+import { imageSrc, safeHttpUrl } from "@/lib/site";
 
 type Position = Placement["position"];
 
 export function AdSlot({ page, position, slotIndex = 0 }: { page: string; position: Position; slotIndex?: number }) {
+  const adminVersion = useAdminSync();
   const [picked, setPicked] = useState<{ campaign: Campaign; placement: Placement } | null>(null);
   const counted = useRef<string | null>(null);
   const slotRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setPicked(pickCampaign(page, position, slotIndex));
-  }, [page, position, slotIndex]);
+  }, [page, position, slotIndex, adminVersion]);
 
   // Count an impression once the advertisement is at least 50% visible in the viewport.
   useEffect(() => {
@@ -45,12 +48,14 @@ export function AdSlot({ page, position, slotIndex = 0 }: { page: string; positi
 
   if (!picked) return null;
   const { campaign: c, placement: pl } = picked;
-  const link = c.targetUrl || undefined;
+  const creativeSrc = imageSrc(c.creative);
+  if (!creativeSrc) return null;
+  const link = safeHttpUrl(c.targetUrl);
   const onClick = () => recordClick(c.id);
 
   const creative = (
     <img
-      src={c.creative ?? ""}
+      src={creativeSrc}
       alt={c.name}
       loading="lazy"
       decoding="async"

@@ -5,7 +5,7 @@ import Link from "@/shims/next-link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { EASE } from "@/components/motion";
-import { formatDate, sanitizeHtml } from "@/lib/site";
+import { formatDate, isPreviewJob, safeHttpUrl, sanitizeHtml } from "@/lib/site";
 
 export type JobItem = {
   id: number;
@@ -21,9 +21,14 @@ export type JobItem = {
   description: string | null;
   content: string | null;
   createdAt: string | null;
+  sponsored?: boolean;
+  isSample?: boolean;
+  applyUrl?: string;
+  applyEmail?: string;
+  experience?: string;
 };
 
-const TYPES = ["All", "Internship", "Part-Time", "Full-Time", "Fellowship"] as const;
+const TYPES = ["All", "Internship", "Part-Time", "Full-Time", "Fellowship", "Contract"] as const;
 const MODES = ["All", "Hybrid", "On-site", "Remote"] as const;
 const SAVED_JOBS_KEY = "saras:saved-jobs:v1";
 
@@ -261,6 +266,16 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {job.sponsored && (
+                      <span className="rounded-full bg-[#b88c3e]/16 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8b6829]">
+                        Sponsored
+                      </span>
+                    )}
+                    {isPreviewJob(job) && (
+                      <span className="rounded-full bg-[#b88c3e]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#8b6829]">
+                        Sample preview
+                      </span>
+                    )}
                     {job.jobType && (
                       <span className="rounded-full bg-[#f5f4f0] px-2.5 py-0.5 text-[11px] font-medium text-[#16181d]">
                         {job.jobType}
@@ -303,7 +318,7 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                     }}
                     className="btn btn-primary !min-h-[38px] !px-4 !text-[13px]"
                   >
-                    View &amp; apply
+                    {isPreviewJob(job) ? "View preview" : "View & apply"}
                   </button>
                 </div>
               </li>
@@ -342,7 +357,9 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                     {active.title}
                   </h2>
                   <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
+                    {active.sponsored && <span className="rounded-full bg-[#b88c3e]/16 px-2.5 py-0.5 font-semibold text-[#8b6829]">Sponsored</span>}
                     {active.jobType && <span className="rounded-full bg-[#f5f4f0] px-2.5 py-0.5 font-medium text-[#16181d]">{active.jobType}</span>}
+                    {active.experience && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[#424245]">{active.experience}</span>}
                     {active.stipend && <span className="rounded-full bg-[#1f3a93]/10 px-2.5 py-0.5 font-medium text-[#18307a]">{active.stipend}</span>}
                     {active.deadline && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[#424245]">Deadline {formatDate(active.deadline) || active.deadline}</span>}
                   </div>
@@ -367,7 +384,21 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
 
               <div className="border-t border-black/[0.07] pt-5">
                 <h3 className="text-[16px] font-semibold text-[#16181d]">Quick apply</h3>
-                {active.slug.startsWith("preview-") || /sample listing/i.test(active.organization ?? "") ? (
+                {!isPreviewJob(active) && (safeHttpUrl(active.applyUrl) || active.applyEmail) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {safeHttpUrl(active.applyUrl) && (
+                      <a href={safeHttpUrl(active.applyUrl)} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-primary !min-h-[38px] !px-4 !text-[13px]">
+                        Apply on employer site ↗
+                      </a>
+                    )}
+                    {active.applyEmail && (
+                      <a href={`mailto:${active.applyEmail}?subject=${encodeURIComponent(`Application: ${active.title}`)}`} className="btn btn-outline !min-h-[38px] !px-4 !text-[13px]">
+                        Email {active.applyEmail}
+                      </a>
+                    )}
+                  </div>
+                )}
+                {isPreviewJob(active) ? (
                   <p className="mt-3 rounded-[14px] border border-[#b88c3e]/30 bg-[#fdf8ee] px-4 py-3 text-[13px] leading-relaxed text-[#6d5423]">
                     This is a sample/preview listing shown to illustrate the SARAS format. It is not a live vacancy and is not accepting applications.
                   </p>
@@ -384,16 +415,16 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                 ) : (
                   <form onSubmit={submitApplication} className="mt-4 space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <input name="name" required placeholder="Full name" className={input} />
-                      <input name="email" type="email" required placeholder="Email address" className={input} />
+                      <input name="name" required aria-label="Full name" placeholder="Full name" className={input} />
+                      <input name="email" type="email" required aria-label="Email address" placeholder="Email address" className={input} />
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <input name="phone" placeholder="Phone number" className={input} />
-                      <input name="college" placeholder="College & program (e.g. CSIT, 7th sem)" className={input} />
+                      <input name="phone" type="tel" aria-label="Phone number (optional)" placeholder="Phone number (optional)" className={input} />
+                      <input name="college" aria-label="College and program" placeholder="College & program (e.g. CSIT, 7th sem)" className={input} />
                     </div>
-                    <input name="portfolio" placeholder="LinkedIn, GitHub or CV link (optional)" className={input} />
+                    <input name="portfolio" aria-label="LinkedIn, GitHub or CV link (optional)" placeholder="LinkedIn, GitHub or CV link (optional)" className={input} />
                     <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-                    <textarea name="message" required rows={3} placeholder="A few concise sentences on why this role fits you…" className={input} />
+                    <textarea name="message" required rows={3} aria-label="Cover note" placeholder="A few concise sentences on why this role fits you…" className={input} />
                     <label className="flex items-start gap-2 text-[12px] leading-relaxed text-[#6e7178]">
                       <input type="checkbox" name="consent" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#1f3a93]" />
                       <span>

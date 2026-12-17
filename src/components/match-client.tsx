@@ -7,6 +7,7 @@ import { useState } from "react";
 import { InstitutionCardCover } from "@/components/institution-logo";
 import { EASE } from "@/components/motion";
 import { useStudent } from "@/components/student-context";
+import { placeLabel } from "@/lib/copy";
 import { inferInstitutionKind } from "@/lib/media";
 import { imageSrc } from "@/lib/site";
 
@@ -49,13 +50,14 @@ const TYPES = [
   { id: "any", label: "Any type" },
   { id: "Private", label: "Private" },
   { id: "Public", label: "Public" },
+  { id: "Community", label: "Community" },
 ];
 
 const PRIORITIES = [
-  { id: "ranked", title: "Verified & documented profiles", caption: "Prioritise colleges with audited scores or the most complete profile details." },
-  { id: "verified", title: "Well-documented profiles", caption: "Colleges whose profiles list the most information." },
-  { id: "programs", title: "Widest course variety", caption: "Campuses offering multiple degrees under one roof." },
-  { id: "scholarship", title: "Scholarship opportunities", caption: "Colleges that actively document fee waivers & aid." },
+  { id: "ranked", title: "Audited scores & completeness", caption: "Prioritise institutions with verified 7-criterion scores, then complete profile details." },
+  { id: "verified", title: "Verified status first", caption: "Prioritise institutions checked by SARAS and with well-documented profiles." },
+  { id: "programs", title: "Widest course variety", caption: "Campuses offering multiple degrees or programmes under one roof." },
+  { id: "scholarship", title: "Scholarship opportunities", caption: "Institutions that document fee waivers & aid." },
 ];
 
 export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }) {
@@ -106,7 +108,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
           <div>
             <p className="eyebrow">Your shortlist preview</p>
             <h2 className="font-display mt-1 text-[1.75rem] font-semibold tracking-[-0.025em] text-[#1d1d1f]">
-              {matches.length} colleges tailored to your answers
+              {matches.length} {level === "school" ? (matches.length === 1 ? "school" : "schools") : matches.length === 1 ? "college" : "colleges"} matched to your answers
             </h2>
           </div>
           <div className="flex items-center gap-2">
@@ -115,7 +117,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
                 href={`/compare?slugs=${matches.slice(0, 3).map((m) => encodeURIComponent(m.slug)).join(",")}`}
                 className="btn btn-primary !min-h-[38px] !px-4 !text-[13px]"
               >
-                Compare top 3
+                Compare {Math.min(3, matches.length)}
               </Link>
             )}
             <button type="button" onClick={reset} className="btn btn-secondary !min-h-[38px] !px-4 !text-[13px]">
@@ -124,6 +126,24 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
           </div>
         </div>
 
+        {matches.length === 0 ? (
+          <div className="mt-8 rounded-[18px] border border-black/[0.08] bg-white px-6 py-14 text-center">
+            <h3 className="font-display text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+              No matching {level === "school" ? "schools" : "colleges"} in the directory yet
+            </h3>
+            <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-[#86868b]">
+              Try choosing “Anywhere in Nepal” or “Any type” to widen your options, or browse the full directory.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={reset} className="btn btn-primary">
+                Adjust answers
+              </button>
+              <Link href={level === "school" ? "/schools" : "/colleges"} className="btn btn-secondary">
+                Browse {level === "school" ? "schools" : "colleges"}
+              </Link>
+            </div>
+          </div>
+        ) : (
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           {matches.map((m, i) => {
             const saved = ready && isSaved(m.slug);
@@ -159,7 +179,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[12px] text-[#86868b]">
-                        {[m.district, m.city, m.instituteType].filter(Boolean).join(" · ")}
+                        {[placeLabel(m, ""), m.instituteType].filter(Boolean).join(" · ")}
                       </p>
                       <Link href={m.href} className="mt-0.5 block text-[18px] font-semibold tracking-[-0.015em] text-[#1d1d1f] hover:text-[#1f3a93]">
                         {m.name}
@@ -215,6 +235,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
             );
           })}
         </div>
+        )}
       </motion.div>
     );
   }
@@ -399,7 +420,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
           <span />
         )}
         {step < totalSteps - 1 ? (
-          <button type="button" onClick={() => setStep(step + 1)} className="btn btn-primary">
+          <button type="button" onClick={() => setStep(step === 0 && level === "school" ? 2 : step + 1)} className="btn btn-primary">
             Continue
           </button>
         ) : (

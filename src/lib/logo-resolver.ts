@@ -2,9 +2,10 @@
 // Reflects the exact logo files committed under public/logos and public/uploads/logos.
 import { imageSrc } from "@/lib/site";
 
-const LOCAL_LOGOS = new Map<string, string>([
-  ["https-thamescollege-edu-np", "/uploads/logos/https-thamescollege-edu-np.png"],
-]);
+// Only map a committed logo file here once the institution has authorised SARAS to display it
+// and its key matches the institution's actual slug. (public/uploads/logos/https-thamescollege-edu-np.png
+// is kept on disk pending authorisation confirmation for slug "thames-international-college".)
+const LOCAL_LOGOS = new Map<string, string>();
 
 export function invalidateLogoCache() {
   /* no-op in static browser build */

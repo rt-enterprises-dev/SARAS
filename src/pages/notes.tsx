@@ -168,6 +168,7 @@ export default function NotesPage({ searchParams }: { searchParams: Record<strin
 
         <Pagination pathname="/notes" params={{ q, level, subject, noteType, academicYear }} page={result.page} pages={result.pages} />
 
+        <div className="mt-14">
         <SectionTitle
           eyebrow="Accuracy policy"
           title="How SARAS study notes are published"
@@ -193,6 +194,7 @@ export default function NotesPage({ searchParams }: { searchParams: Record<strin
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#6e7178]">{c.body}</p>
             </div>
           ))}
+        </div>
         </div>
 
         <div className="mt-10 rounded-[18px] border border-black/[0.07] bg-white p-5">

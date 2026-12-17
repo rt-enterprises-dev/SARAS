@@ -3,12 +3,15 @@ import Link from "@/shims/next-link";
 import { JsonLd } from "@/components/json-ld";
 import { AdSlot } from "@/components/ads";
 import { InstitutionLogo } from "@/components/institution-logo";
+import { LocationFinder } from "@/components/location-finder";
 import { EmptyState, PageHero, SectionTitle } from "@/components/ui";
 import { PolicyNote, StatusPill } from "@/components/ui-extras";
+import { placeLabel } from "@/lib/copy";
+import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { breadcrumbJsonLd, canonical, collectionPageJsonLd, itemListJsonLd } from "@/lib/seo";
 import { earlyChildhoodFacets, listEarlyChildhoodInstitutions, SCHOOL_CATEGORIES } from "@/lib/queries";
 import { CATEGORY_IMAGES, institutionCover, inferInstitutionKind } from "@/lib/media";
-import { instHref } from "@/lib/site";
+import { instHref, qsHref } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +39,9 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default function EarlyChildhoodPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const sp = searchParams;
   const category = one(sp.category) || undefined;
-  const [facets, schools] = [earlyChildhoodFacets(), listEarlyChildhoodInstitutions(category)];
+  const district = one(sp.district) || undefined;
+  const province = one(sp.province) || undefined;
+  const [facets, schools] = [earlyChildhoodFacets(), listEarlyChildhoodInstitutions(category, { district, province })];
 
   const activeMeta = SCHOOL_CATEGORIES.find((c) => c.value === category);
 
@@ -85,7 +90,7 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
             return (
               <li key={c.value}>
                 <Link
-                  href={active ? "/early-childhood" : `/early-childhood?category=${encodeURIComponent(c.value)}`}
+                  href={qsHref("/early-childhood", { category: active ? undefined : c.value, province, district })}
                   className={`group flex h-full flex-col rounded-[16px] border p-4 transition-all duration-300 hover:-translate-y-0.5 ${
                     active ? "border-[#1f3a93] bg-[#f5f7fd]" : "border-black/[0.07] bg-white hover:border-black/[0.18]"
                   }`}
@@ -137,41 +142,49 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
             href={activeMeta ? "/early-childhood" : "/schools"}
             cta={activeMeta ? "All stages" : "Full school directory"}
           />
+          <div className="mb-6">
+            <LocationFinder />
+          </div>
           {schools.length === 0 ? (
             <EmptyState
-              title="No schools listed for this stage yet"
-              message="No school has confirmed this stage with SARAS so far. Browse the full school directory, or ask your school to update its profile."
+              title={district || province ? "No schools match this location and stage" : "No schools listed for this stage yet"}
+              message="Try clearing the location or stage filter, browse the full school directory, or ask a school to update its profile."
               href="/early-childhood"
-              linkLabel="View all stages"
+              linkLabel="Clear filters"
             />
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {schools.map((s) => (
+              {schools.map((s) => {
+                const kind = inferInstitutionKind(s.levels, s.schoolCategories);
+                const cover = institutionCover(s.name, kind, s.featuredImg);
+                return (
                 <li key={s.id}>
                   <Link
-                    href={`/schools/${s.slug}`}
+                    href={`${instHref(s.levels)}/${s.slug}`}
                     className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-black/[0.07] bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-black/[0.16] hover:shadow-[0_18px_40px_-30px_rgba(0,0,0,0.4)]"
                   >
-                    <span className="relative block h-[132px] w-full overflow-hidden bg-[#f5f4f0]">
+                    <div className="relative h-[132px] w-full overflow-hidden bg-[#f5f4f0]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={institutionCover(s.name, inferInstitutionKind(s.levels, s.schoolCategories), s.featuredImg).src}
-                        alt={`${s.name} — illustrative cover`}
+                        src={cover.src}
+                        alt={cover.illustrative ? `${s.name} — illustrative cover` : cover.alt}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                       />
-                      <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.06em] text-white backdrop-blur">
-                        Illustrative
-                      </span>
-                    </span>
-                    <span className="flex flex-1 items-start gap-3 p-4">
-                    <InstitutionLogo name={s.name} logo={s.logo} kind="school" size={44} />
+                      {cover.illustrative && (
+                        <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.06em] text-white backdrop-blur">
+                          Illustrative
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-1 items-start gap-3 p-4">
+                    <InstitutionLogo name={s.name} logo={resolveInstitutionLogo(s.slug, s.logo)} kind={kind} size={44} />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-1 text-[15px] font-semibold tracking-[-0.012em] text-[#16181d] transition-colors group-hover:text-[#1f3a93]">
                         {s.name}
                       </p>
                       <p className="mt-0.5 truncate text-[12px] text-[#6e7178]">
-                        {[s.city, s.district].filter(Boolean).join(", ") || "Location not listed"}
+                        {placeLabel(s)}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {s.schoolCategories.slice(0, 2).map((c) => (
@@ -191,10 +204,11 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
                         <p className="mt-2 text-[11.5px] text-[#1a7a45]">Transport confirmed</p>
                       )}
                     </div>
-                    </span>
+                    </div>
                   </Link>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

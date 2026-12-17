@@ -1,4 +1,5 @@
 import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from "react";
+import { safeHref } from "@/lib/site";
 import { useRouter } from "@/shims/next-navigation";
 
 export type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
@@ -9,18 +10,20 @@ export type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & 
 };
 
 function isExternal(href: string): boolean {
-  return /^(https?:|mailto:|tel:|\/\/)/i.test(href);
+  return /^(https?:|mailto:|tel:)/i.test(href);
 }
 
 const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
-  { href, replace = false, scroll = true, prefetch: _prefetch, onClick, target, ...rest },
+  { href: rawHref, replace = false, scroll = true, prefetch: _prefetch, onClick, target, rel, ...rest },
   ref,
 ) {
   const router = useRouter();
+  const href = safeHref(rawHref) ?? "#";
   const external = isExternal(href);
   const isAnchor = href.startsWith("#") && !href.startsWith("#/");
   const isInternal = !external && !isAnchor && href.startsWith("/");
   const renderedHref = isInternal ? `#${href}` : href;
+  const safeRel = target === "_blank" ? rel || "noopener noreferrer" : rel;
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e);
@@ -43,7 +46,7 @@ const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
     }
   };
 
-  return <a ref={ref} href={renderedHref} target={target} onClick={handleClick} {...rest} />;
+  return <a ref={ref} href={renderedHref} target={target} rel={safeRel} onClick={handleClick} {...rest} />;
 });
 
 export default Link;

@@ -1,0 +1,23 @@
+{
+  "name": "SARAS — Education & Careers Directory (Nepal)",
+  "short_name": "SARAS",
+  "description": "Discover schools, colleges, universities, degrees, scholarships, study notes and student jobs in Nepal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfbfd",
+  "theme_color": "#1f3a93",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/saras-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

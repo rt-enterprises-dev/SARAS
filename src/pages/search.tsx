@@ -7,6 +7,7 @@ import { InstitutionLogo } from "@/components/institution-logo";
 import { StatusPill } from "@/components/ui-extras";
 import { breadcrumbJsonLd, canonical } from "@/lib/seo";
 import { searchFilterOptions, searchWithFacets } from "@/lib/queries";
+import { placeLabel } from "@/lib/copy";
 import { inferInstitutionKind } from "@/lib/media";
 import { instHref } from "@/lib/site";
 
@@ -48,7 +49,7 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
       items: results.institutions.map((i) => ({
         href: `${instHref(i.levels)}/${i.slug}`,
         title: i.name,
-        subtitle: [i.city, i.district, i.instituteType].filter(Boolean).join(" · "),
+        subtitle: [placeLabel(i, ""), i.instituteType].filter(Boolean).join(" · "),
         logo: i.logo,
         kind: inferInstitutionKind(i.levels),
         slug: i.slug,
@@ -84,12 +85,24 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
     {
       key: "papers",
       title: "Past & model papers",
-      items: results.papers.map((p) => ({ href: `/past-papers/${p.slug}`, title: p.title, subtitle: [p.subject, String(p.year), p.kind === "past_paper" ? "Past paper" : "Model paper"].filter(Boolean).join(" · "), logo: null, kind: "college" as const, slug: p.slug })),
+      items: results.papers.map((p) => ({
+        href: `/past-papers/${p.slug}`,
+        title: p.title,
+        subtitle: [p.subject, String(p.year), p.kind === "past_paper" ? "Past paper" : p.kind === "sample_set" ? "Sample set" : "Model paper"].filter(Boolean).join(" · "),
+        logo: null,
+        kind: "college" as const,
+        slug: p.slug,
+      })),
     },
     {
       key: "scholarships",
       title: "Scholarships",
       items: results.scholarships.map((x) => ({ href: `/scholarship/${x.slug}`, title: x.name, subtitle: x.category ?? "Scholarship", logo: null, kind: "college" as const, slug: x.slug })),
+    },
+    {
+      key: "consultancies",
+      title: "Study abroad consultancies",
+      items: results.consultancies.map((c) => ({ href: `/consultancy/${c.slug}`, title: c.title, subtitle: [c.district, c.destination].filter(Boolean).join(" · ") || "Consultancy", logo: null, kind: "consultancy" as const, slug: c.slug })),
     },
     {
       key: "exams",
@@ -142,7 +155,7 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
         count={hasQuery ? total : undefined}
         countLabel="Results"
       >
-        <ChipRow dark label="Show" pathname="/search" param="type" active={type} base={{ q, level, district, degree, university, subject, year }} items={typeChips} />
+        <ChipRow label="Show" pathname="/search" param="type" active={type} base={{ q, level, district, degree, university, subject, year }} items={typeChips} />
       </PageHero>
 
       <div className="container py-10 md:py-12">
@@ -242,7 +255,7 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
           </div>
         )}
 
-        {hasQuery && results.papers.length === 0 && (
+        {hasQuery && type === "papers" && results.papers.length === 0 && (
           <div className="mt-8 rounded-[16px] border border-black/[0.07] bg-[#fbfbfa] p-5">
             <p className="text-[13.5px] font-semibold text-[#16181d]">No verified papers for this search</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#6e7178]">

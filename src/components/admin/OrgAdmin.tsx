@@ -137,7 +137,7 @@ function parseCourses(text: string) {
 }
 
 export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
-  useAdminSync();
+  const version = useAdminSync();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<string>(kindFilter ?? "");
@@ -149,7 +149,8 @@ export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
     const c: Record<VerificationStatus, number> = { verified: 0, unverified: 0, pending: 0, rejected: 0, sample: 0, suspended: 0 };
     for (const r of rows) c[r.verification.status] = (c[r.verification.status] ?? 0) + 1;
     return c;
-  }, [rows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, version]);
 
   const filtered = useMemo(
     () =>
@@ -163,7 +164,8 @@ export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
         }
         return true;
       }),
-    [rows, q, kind, verif, status],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, q, kind, verif, status, version],
   );
 
   return (
@@ -327,7 +329,7 @@ export function OrgForm({ listing }: { listing?: Listing }) {
         <Card title="Location">
           <div className="grid gap-4 md:grid-cols-3">
             <Select label="Province" value={f.province} onChange={(e) => setF((p) => ({ ...p, province: e.target.value, district: "", locality: "" }))} options={[{ value: "", label: "All provinces" }, ...PROVINCES.map((p) => ({ value: p.slug, label: p.name }))]} />
-            <Select label="District" value={f.district} onChange={(e) => setF((p) => ({ ...p, district: e.target.value, locality: "" }))} options={[{ value: "", label: "Choose a district" }, ...districts.map((d) => ({ value: d, label: d }))]} />
+            <Select label="District" value={f.district} onChange={(e) => { const dist = e.target.value; setF((p) => ({ ...p, district: dist, province: provinceOfDistrict(dist)?.slug ?? p.province, locality: "" })); }} options={[{ value: "", label: "Choose a district" }, ...districts.map((d) => ({ value: d, label: d }))]} />
             <div>
               <Select
                 label="Locality"
@@ -418,7 +420,7 @@ export function OrgDetail({ id }: { id: string }) {
     { id: "verification", label: "Verification & evidence" },
     ...(listing.kind === "college" || listing.kind === "school" ? [{ id: "links", label: "Academic links" }] : []),
     ...(listing.kind === "consultancy" ? [{ id: "consultancy", label: "Licence & representation" }] : []),
-    ...(listing.kind === "college" || listing.kind === "school" || listing.kind === "university" ? [{ id: "score", label: "Objective score" }] : []),
+    ...(listing.kind === "college" || listing.kind === "school" || listing.kind === "preschool" || listing.kind === "university" ? [{ id: "score", label: "Objective score" }] : []),
     { id: "profile", label: "Profile" },
   ];
 
@@ -447,7 +449,10 @@ export function OrgDetail({ id }: { id: string }) {
       <div className="mb-5 flex flex-wrap gap-2">
         {listing.status !== "published" && <Button onClick={() => notifyMsg(setListingStatus(listing.id, "published"), "Published.")}>Publish</Button>}
         {listing.status === "published" && <Button variant="secondary" onClick={() => notifyMsg(setListingStatus(listing.id, "draft"), "Unpublished (moved to draft).")}>Unpublish</Button>}
-        <Button variant="secondary" onClick={() => notifyMsg(setFeatured(listing.id, !listing.featured), listing.featured ? "Removed from featured." : "Featured on directory.")}>
+        <Button variant="secondary" onClick={() => {
+          const nextFeatured = !listing.featured;
+          notifyMsg(setFeatured(listing.id, nextFeatured), nextFeatured ? "Featured on directory." : "Removed from featured.");
+        }}>
           {listing.featured ? "Remove featured" : "Feature listing"}
         </Button>
         {listing.status !== "archived" ? (
@@ -459,10 +464,10 @@ export function OrgDetail({ id }: { id: string }) {
 
       <Tabs items={tabItems} active={tab} onChange={setTab} />
 
-      {tab === "verification" && <VerificationPanel listing={listing} onResult={notifyMsg} />}
-      {tab === "links" && <AcademicLinksPanel listing={listing} onResult={notifyMsg} />}
-      {tab === "consultancy" && <ConsultancyPanel listing={listing} onResult={notifyMsg} />}
-      {tab === "score" && <ObjectiveScorePanel listing={listing} onResult={notifyMsg} />}
+      {tab === "verification" && <VerificationPanel key={listing.id} listing={listing} onResult={notifyMsg} />}
+      {tab === "links" && <AcademicLinksPanel key={listing.id} listing={listing} onResult={notifyMsg} />}
+      {tab === "consultancy" && <ConsultancyPanel key={listing.id} listing={listing} onResult={notifyMsg} />}
+      {tab === "score" && <ObjectiveScorePanel key={listing.id} listing={listing} onResult={notifyMsg} />}
       {tab === "profile" && (
         <Card>
           <dl className="grid gap-3 text-[13.5px] md:grid-cols-2">
@@ -730,7 +735,10 @@ function ConsultancyPanel({ listing, onResult }: { listing: Listing; onResult: (
                 <Pill tone={rep.verified ? "green" : "amber"}>{rep.verified ? "Verified" : "Unverified claim"}</Pill>
               </div>
               <div className="flex gap-3 text-[12px]">
-                <button type="button" className="font-medium text-[#1f3a93] hover:underline" onClick={() => onResult(setConsultancyRepresentationVerified(listing.id, rep.id, !rep.verified), rep.verified ? "Marked unverified." : "Representation verified.")}>
+                <button type="button" className="font-medium text-[#1f3a93] hover:underline" onClick={() => {
+                  const nextVerified = !rep.verified;
+                  onResult(setConsultancyRepresentationVerified(listing.id, rep.id, nextVerified), nextVerified ? "Representation verified." : "Marked unverified.");
+                }}>
                   {rep.verified ? "Mark unverified" : "Verify"}
                 </button>
                 <button type="button" className="font-medium text-[#9b1c1c] hover:underline" onClick={() => onResult(removeConsultancyRepresentation(listing.id, rep.id), "Removed.")}>

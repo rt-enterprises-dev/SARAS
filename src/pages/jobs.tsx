@@ -5,7 +5,8 @@ import { AdSlot } from "@/components/ads";
 import { JobsClient, type JobItem } from "@/components/jobs-client";
 import { PageHero } from "@/components/ui";
 import { breadcrumbJsonLd, canonical, collectionPageJsonLd, jobPostingJsonLd } from "@/lib/seo";
-import { TOOL_PAGES } from "@/lib/site";
+import { getJobMeta } from "@/lib/admin-store";
+import { isPreviewJob, TOOL_PAGES } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -41,24 +42,36 @@ export default function JobsPage() {
   const partRow = { value: rows.filter((r) => r.jobType === "Part-Time").length };
   const remoteRow = { value: rows.filter((r) => r.workMode === "Remote").length };
 
-  const jobs: JobItem[] = rows.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    title: r.title,
-    organization: r.organization,
-    jobType: r.jobType ?? "Full-Time",
-    workMode: r.workMode ?? "On-site",
-    location: r.location ?? "Kathmandu, Nepal",
-    stipend: r.stipend,
-    category: r.category,
-    deadline: r.deadline,
-    description: r.description,
-    content: r.content,
-    createdAt: r.createdAt ? r.createdAt.toISOString() : null,
-  }));
+  const jobs: JobItem[] = rows.map((r) => {
+    const meta = getJobMeta(r.slug);
+    return {
+      id: r.id,
+      slug: r.slug,
+      title: r.title,
+      organization: r.organization,
+      jobType: r.jobType ?? "Full-Time",
+      workMode: r.workMode ?? "On-site",
+      location: r.location ?? (r.workMode === "Remote" ? "Nepal (remote)" : "Nepal"),
+      stipend: r.stipend,
+      category: r.category,
+      deadline: r.deadline,
+      description: r.description,
+      content: r.content,
+      createdAt: r.createdAt ? r.createdAt.toISOString() : null,
+      sponsored: meta?.sponsored ?? false,
+      isSample: meta?.isSample ?? isPreviewJob(r),
+      applyUrl: meta?.applyUrl,
+      applyEmail: meta?.applyEmail,
+      experience: meta?.experience,
+    };
+  });
+
+  const liveJobs = jobs.filter((j) => !isPreviewJob(j));
+  const allPreview = jobs.length > 0 && liveJobs.length === 0;
+  const countLabel = allPreview ? "Preview roles" : "Open roles";
 
   const stats = [
-    { label: "Open roles", value: Number(totalRow?.value ?? 0) },
+    { label: allPreview ? "Preview roles" : "Open roles", value: allPreview ? Number(totalRow?.value ?? 0) : liveJobs.length },
     { label: "Internships", value: Number(internRow?.value ?? 0) },
     { label: "Part-time", value: Number(partRow?.value ?? 0) },
     { label: "Remote friendly", value: Number(remoteRow?.value ?? 0) },
@@ -73,7 +86,8 @@ export default function JobsPage() {
             { name: "Home", path: "/" },
             { name: META.h1 ?? "Student Jobs & Internships", path: "/jobs" },
           ]),
-          ...jobs.map((j) =>
+          // Never emit JobPosting structured data for sample/preview records.
+          ...liveJobs.map((j) =>
             jobPostingJsonLd({
               slug: j.slug,
               title: j.title,
@@ -98,8 +112,8 @@ export default function JobsPage() {
         description={META.intro ?? META.description}
         image={META.banner}
         imageAlt={META.bannerAlt}
-        count={jobs.length}
-        countLabel="Open roles"
+        count={allPreview ? jobs.length : liveJobs.length}
+        countLabel={countLabel}
       />
 
       {/* Snapshot strip: what a student can apply for right now */}

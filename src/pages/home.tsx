@@ -15,7 +15,7 @@ import { SarasMark } from "@/components/saras-logo";
 import { StageExplorer, type StageData } from "@/components/stage-explorer";
 import { CardQuickActions } from "@/components/student-context";
 import { ItemCard, SectionTitle } from "@/components/ui";
-import { institutionSummary, placeLabel, SCORE_METHOD } from "@/lib/copy";
+import { institutionSummary, placeLabel, publicVerificationLabel, SCORE_METHOD } from "@/lib/copy";
 import {
   DEFAULT_WORKSPACE_LINKS,
   getHomeSeo,
@@ -28,7 +28,7 @@ import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { degreeImage, disciplineImage, inferInstitutionKind, institutionCover } from "@/lib/media";
 import { collegeMarks, getHomeData, getSiteConfig, popularSearches, topCollegesByCourse } from "@/lib/queries";
 import { faqJsonLd, itemListJsonLd } from "@/lib/seo";
-import { formatDate, imageSrc, instHref, parseFaq } from "@/lib/site";
+import { excerpt, formatDateLabel, imageSrc, instHref, parseFaq } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -139,17 +139,21 @@ export default function HomePage() {
   const vacancyCount = { value: store.vacancies.length };
   const disciplineCount = { value: store.disciplines.length };
   const marks = collegeMarks(marqueeLimit);
-  const topSchools = [...allSchools].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 4);
+  const nonSampleSchools = allSchools.filter((s) => s.verificationStatus !== "sample");
+  const plus2Schools = nonSampleSchools.filter((s) => (s.schoolCategories ?? []).includes("Higher Secondary"));
+  const topSchools = [...(plus2Schools.length >= 4 ? plus2Schools : nonSampleSchools)]
+    .sort((a, b) => (a.orderNo ?? 0) - (b.orderNo ?? 0) || a.name.localeCompare(b.name))
+    .slice(0, 4);
   const masterDegIds = new Set(
     store.degrees
-      .filter((d) => /^master/i.test(d.title) || /^m/i.test(d.shortName ?? ""))
+      .filter((d) => /^master\b/i.test(d.title))
       .map((d) => d.id),
   );
   const masterInstIds = new Set(
     store.institutionDegrees.filter((l) => masterDegIds.has(l.degreeId)).map((l) => l.institutionId),
   );
   const masterColleges = store.institutions
-    .filter((i) => masterInstIds.has(i.id))
+    .filter((i) => masterInstIds.has(i.id) && i.verificationStatus !== "sample")
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 4);
   const topConsultancies = [...store.consultancies]
@@ -163,7 +167,8 @@ export default function HomePage() {
     .sort((a, b) => a.title.localeCompare(b.title))
     .slice(0, examLimit);
   const courseGroups = topCollegesByCourse({ courses: configuredCourses, maxCourses, collegesPerCourse });
-  const featuredColleges = [...allColleges]
+  const featuredColleges = allColleges
+    .filter((c) => c.verificationStatus !== "sample")
     .sort((a, b) => (a.orderNo ?? 0) - (b.orderNo ?? 0) || a.name.localeCompare(b.name))
     .slice(0, featuredLimit);
   const railDegrees = [...store.degrees]
@@ -220,7 +225,7 @@ export default function HomePage() {
         { label: "Entrance practice", href: "/tools?tab=practice" },
       ],
       entries: topSchools.map((sc) => ({
-        href: `/schools/${sc.slug}`,
+        href: `${instHref(sc.levels)}/${sc.slug}`,
         title: sc.name,
         meta: placeLabel(sc),
         tag: sc.instituteType,
@@ -437,8 +442,8 @@ export default function HomePage() {
                     logoKind="university"
                     title={u.fullname}
                     subtitle={placeLabel(u)}
-                    body={u.description ?? undefined}
-                    badges={[u.typeOfInstitute ?? "", u.verificationStatus === "verified" ? "Verified" : "Unverified"].filter(Boolean)}
+                    body={excerpt(u.description, 130) || undefined}
+                    badges={[u.typeOfInstitute ?? "", publicVerificationLabel(u.verificationStatus)].filter(Boolean)}
                     index={i}
                   />
                 ))}
@@ -523,8 +528,8 @@ export default function HomePage() {
                         <span className="font-medium text-[#16181d] transition-colors group-hover:text-[#1f3a93]">{ex.title}</span>
                         <span className="shrink-0 text-[12px] text-[#6e7178] tabular-nums">
                           {ex.closingDate
-                            ? `Closes ${formatDate(ex.closingDate) || ex.closingDate}`
-                            : `Exam ${formatDate(ex.examDate) || ex.examDate}`}
+                            ? formatDateLabel(ex.closingDate, "Closes")
+                            : formatDateLabel(ex.examDate, "Exam")}
                         </span>
                       </Link>
                     </li>
@@ -705,10 +710,12 @@ export default function HomePage() {
         const showExams = cfg.showExams !== false;
         const showScholarships = cfg.showScholarships !== false;
         const showJobs = cfg.showJobs !== false;
-        if (!showExams && !showScholarships && !showJobs) return null;
+        const visibleCols = [showExams, showScholarships, showJobs].filter(Boolean).length;
+        if (visibleCols === 0) return null;
+        const ledgerCols = visibleCols === 1 ? "lg:grid-cols-1" : visibleCols === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3";
         return (
           <section key={sec.key} className="bg-[#f5f4f0] py-20 md:py-24">
-            <div className="container grid gap-8 lg:grid-cols-3">
+            <div className={`container grid gap-8 ${ledgerCols}`}>
               {showExams && <div>
                 <div className="mb-4 flex items-baseline justify-between">
                   <h2 className="font-display text-[19px] font-semibold tracking-[-0.02em] text-[#16181d]">
@@ -724,8 +731,8 @@ export default function HomePage() {
                       <Link href={`/exams/${ex.slug}`} className="group block px-5 py-4 transition-colors hover:bg-[#fbfbfa]">
                         <span className="block text-[11.5px] text-[#6e7178]">
                           {ex.examDate
-                            ? `Exam ${formatDate(ex.examDate) || ex.examDate}`
-                            : `Form closes ${formatDate(ex.closingDate) || ex.closingDate}`}
+                            ? formatDateLabel(ex.examDate, "Exam")
+                            : formatDateLabel(ex.closingDate, "Form closes")}
                         </span>
                         <span className="mt-1 line-clamp-2 block text-[14px] font-medium leading-snug text-[#16181d] transition-colors group-hover:text-[#1f3a93]">
                           {ex.title}
@@ -751,7 +758,7 @@ export default function HomePage() {
                       <Link href={`/scholarship/${sc.slug}`} className="group block px-5 py-4 transition-colors hover:bg-[#fbfbfa]">
                         <span className="block text-[11.5px] text-[#6e7178]">
                           {sc.applicationDeadline
-                            ? `Deadline ${formatDate(sc.applicationDeadline) || sc.applicationDeadline}`
+                            ? formatDateLabel(sc.applicationDeadline, "Deadline")
                             : sc.category || "Scholarship"}
                         </span>
                         <span className="mt-1 line-clamp-2 block text-[14px] font-medium leading-snug text-[#16181d] transition-colors group-hover:text-[#1f3a93]">
@@ -878,7 +885,7 @@ export default function HomePage() {
       <JsonLd
         data={[
           itemListJsonLd(
-            "Top colleges by course in Nepal",
+            "Suggested colleges by course in Nepal",
             "/",
             courseGroups.flatMap((g) =>
               g.colleges.slice(0, 1).map((c) => ({

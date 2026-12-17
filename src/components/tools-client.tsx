@@ -106,17 +106,17 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
-      setLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          if (modeIdx !== 2) setSessions((s) => s + 1);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [running, modeIdx]);
+  }, [running]);
+
+  useEffect(() => {
+    if (running && left === 0) {
+      setRunning(false);
+      if (modeIdx !== 2) setSessions((s) => s + 1);
+    }
+  }, [running, left, modeIdx]);
 
   const selectMode = (i: number) => {
     setModeIdx(i);
@@ -207,8 +207,8 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
                 </span>
               </div>
               <p className="mt-4 text-[12px] leading-relaxed text-[#86868b]">
-                Uses Nepal&apos;s standard multiplier (GPA × 25 ≈ Percentage). Universities may also inspect individual
-                subject grades during verification.
+                Indicative estimate only (GPA × 25 ≈ Percentage); NEB does not publish a single official linear
+                percentage formula. Universities also inspect individual subject grades and official notices.
               </p>
             </div>
 
@@ -294,6 +294,7 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
                 </div>
                 <input
                   type="range"
+                  aria-label="Total tuition before scholarship in NPR"
                   min={150000}
                   max={4500000}
                   step={50000}
@@ -316,6 +317,7 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
                 </div>
                 <input
                   type="range"
+                  aria-label="Scholarship or merit waiver percentage"
                   min={0}
                   max={100}
                   step={5}
@@ -343,6 +345,7 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
                     </div>
                     <input
                       type="range"
+                      aria-label="Monthly living budget in NPR"
                       min={6000}
                       max={40000}
                       step={1000}

@@ -183,6 +183,7 @@ export function DragRail({ children, className = "" }: { children: ReactNode; cl
   const state = useRef({ down: false, startX: 0, scrollLeft: 0, moved: false });
 
   const onDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
     const el = ref.current;
     if (!el) return;
     state.current = { down: true, startX: e.clientX, scrollLeft: el.scrollLeft, moved: false };
@@ -208,6 +209,7 @@ export function DragRail({ children, className = "" }: { children: ReactNode; cl
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
+        onPointerCancel={onUp}
         onPointerLeave={onUp}
         className={`flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
           dragging ? "cursor-grabbing select-none" : "cursor-grab"
@@ -289,7 +291,7 @@ export function Ticker({ items, interval = 4200 }: { items: { href: string; titl
     return () => clearInterval(t);
   }, [items.length, interval]);
   if (!items.length) return null;
-  const item = items[i];
+  const item = items[i % items.length];
   return (
     <div>
       <div className="min-h-[74px]">
@@ -330,7 +332,8 @@ export function ViewToggle({ view }: { view: "grid" | "list" }) {
     const sp = new URLSearchParams(searchParams.toString());
     if (v === "list") sp.set("view", "list");
     else sp.delete("view");
-    router.push(`${pathname}?${sp.toString()}`);
+    const qs = sp.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   return (
     <div className="view-toggle" role="group" aria-label="Change layout">

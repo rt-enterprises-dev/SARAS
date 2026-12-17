@@ -1,7 +1,7 @@
 // SEO & structured-data layer for SARAS.
 // Builds schema.org JSON-LD payloads plus canonical URLs so every directory page
 // is machine-readable and eligible for rich results.
-import { SITE } from "@/lib/site";
+import { SITE, safeHttpUrl } from "@/lib/site";
 
 export const CANONICAL_ORIGIN = SITE.url;
 
@@ -9,6 +9,17 @@ export const CANONICAL_ORIGIN = SITE.url;
 export function canonical(path: string): string {
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${CANONICAL_ORIGIN}${p === "/" ? "" : p}`;
+}
+
+/** Converts a local image path to an absolute canonical URL; omits inline data: URLs from JSON-LD. */
+export function canonicalImage(raw: string | null | undefined, fallback?: string): string | undefined {
+  const u = (raw ?? "").trim();
+  if (u.startsWith("/") && !u.startsWith("//") && !u.includes("..")) {
+    return `${CANONICAL_ORIGIN}${u.replace(/ /g, "%20")}`;
+  }
+  const http = safeHttpUrl(u);
+  if (http) return http;
+  return fallback ? `${CANONICAL_ORIGIN}${fallback}` : undefined;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,9 +37,10 @@ const stripTags = (v: string | null | undefined, max = 300): string =>
 /* Site-wide graphs                                                     */
 /* ------------------------------------------------------------------ */
 export function organizationJsonLd(config: Record<string, string>): Json {
+  const contactEmail = config.contact_email && !/merouni\.com/i.test(config.contact_email) ? config.contact_email : SITE.email;
   return {
     "@context": "https://schema.org",
-    "@type": "EducationalOrganization",
+    "@type": "Organization",
     "@id": `${CANONICAL_ORIGIN}/#organization`,
     name: "SARAS",
     alternateName: ["Saras", "SARAS Nepal", "SARAS Education"],
@@ -43,7 +55,7 @@ export function organizationJsonLd(config: Record<string, string>): Json {
     description: SITE.description,
     slogan: SITE.tagline,
     foundingDate: "2026",
-    email: config.contact_email && !/merouni\.com/i.test(config.contact_email) ? config.contact_email : SITE.email,
+    email: contactEmail,
     telephone: config.contact_phone?.trim() || undefined,
     address: {
       "@type": "PostalAddress",
@@ -53,12 +65,12 @@ export function organizationJsonLd(config: Record<string, string>): Json {
       addressCountry: "NP",
     },
     areaServed: { "@type": "Country", name: "Nepal" },
-    sameAs: [config.social_facebook, config.social_instagram, config.social_linkedin].filter(Boolean),
+    sameAs: [config.social_facebook, config.social_instagram, config.social_linkedin].map((u) => safeHttpUrl(u)).filter(Boolean),
     contactPoint: [
       {
         "@type": "ContactPoint",
         contactType: "customer support",
-        email: SITE.email,
+        email: contactEmail,
         telephone: config.contact_phone?.trim() || undefined,
         availableLanguage: ["English", "Nepali"],
         areaServed: "NP",
@@ -207,9 +219,9 @@ export function institutionJsonLd(inst: InstLike, path: string): Json {
     name: inst.name,
     url: canonical(path),
     description: stripTags(inst.description, 300) || `${inst.name}, ${isSchool ? "school" : "college"} in ${inst.district ?? "Nepal"}.`,
-    image: inst.featuredImg || `${CANONICAL_ORIGIN}/images/edu-classroom.jpg`,
-    logo: inst.logo || undefined,
-    sameAs: inst.websiteUrl ? [inst.websiteUrl] : undefined,
+    image: canonicalImage(inst.featuredImg, "/images/edu-classroom.jpg"),
+    logo: canonicalImage(inst.logo),
+    sameAs: safeHttpUrl(inst.websiteUrl) ? [safeHttpUrl(inst.websiteUrl)] : undefined,
     address: {
       "@type": "PostalAddress",
       streetAddress: inst.street || undefined,
@@ -276,9 +288,11 @@ export function universityJsonLd(
     name: uni.fullname,
     url: canonical(`/universities/${uni.slug}`),
     description: stripTags(uni.description, 300) || `${uni.fullname} — university profile, programs and affiliated colleges.`,
-    image: uni.featuredImage || `${CANONICAL_ORIGIN}/images/edu-abroad.jpg`,
-    logo: uni.logo || undefined,
-    sameAs: typeof c.website_url === "string" && c.website_url ? [c.website_url] : undefined,
+    image: canonicalImage(uni.featuredImage, "/images/edu-abroad.jpg"),
+    logo: canonicalImage(uni.logo),
+    sameAs: safeHttpUrl(typeof c.website_url === "string" ? c.website_url : typeof c.website === "string" ? c.website : null)
+      ? [safeHttpUrl(typeof c.website_url === "string" ? c.website_url : String(c.website))]
+      : undefined,
     foundingDate: uni.establishedOn || undefined,
     address: {
       "@type": "PostalAddress",
@@ -288,10 +302,10 @@ export function universityJsonLd(
       postalCode: uni.postalCode || undefined,
       addressCountry: uni.country || "NP",
     },
-    telephone: typeof c.phone_number === "string" ? c.phone_number : undefined,
+    telephone: typeof c.phone_number === "string" ? c.phone_number : typeof c.phone === "string" ? c.phone : undefined,
     email: typeof c.email === "string" && c.email ? c.email : undefined,
     subOrganization: colleges.slice(0, 30).map((x) => ({
-      "@type": x.levels.includes("School") ? "School" : "CollegeOrUniversity",
+      "@type": x.levels.includes("School") && !x.levels.includes("College") ? "School" : "CollegeOrUniversity",
       name: x.name,
     })),
   };
@@ -316,8 +330,8 @@ export function courseJsonLd(
     alternateName: degree.shortName || undefined,
     description: stripTags(degree.description, 300) || `${degree.title} degree in Nepal — colleges, fees and eligibility.`,
     url: canonical(`/degree/${degree.slug}`),
-    image: degree.featuredImage || `${CANONICAL_ORIGIN}/images/edu-convocation.jpg`,
-    educationalLevel: /\bmaster\b|\bmba\b|\bmsc\b/i.test(`${degree.shortName ?? ""} ${degree.title}`)
+    image: canonicalImage(degree.featuredImage, "/images/edu-convocation.jpg"),
+    educationalLevel: /\bmaster\b|\bmba\b|\bmbs\b|\bmsc\b|\bmca\b|\bmph\b|\bllm\b|\bm\.?ed\b/i.test(`${degree.shortName ?? ""} ${degree.title}`)
       ? "Postgraduate"
       : "Undergraduate",
     inLanguage: "en",
@@ -347,42 +361,48 @@ export function jobPostingJsonLd(job: {
 }): Json {
   const employmentType =
     job.jobType === "Internship"
-      ? "Internship"
+      ? "INTERN"
       : job.jobType === "Part-Time"
-        ? "Part-time"
-        : job.jobType === "Fellowship"
-          ? "Temporary"
-          : "Full-time";
+        ? "PART_TIME"
+        : job.jobType === "Contract"
+          ? "CONTRACTOR"
+          : job.jobType === "Fellowship"
+            ? "TEMPORARY"
+            : "FULL_TIME";
 
   const amountMatch = (job.stipend ?? "").match(/([\d,]+(?:\.\d+)?)/);
   const numeric = amountMatch ? Number(amountMatch[1].replace(/,/g, "")) : null;
+  const locality = (job.location ?? "").split(",")[0]?.trim();
+  const isRemoteOnly = job.workMode === "Remote" && (!locality || /remote/i.test(locality));
 
   return {
     "@context": "https://schema.org",
     "@type": "JobPosting",
-    "@id": `${canonical(`/jobs#${job.slug}`)}#job`,
+    "@id": `${canonical(`/vacancies/${job.slug}`)}#job`,
     title: job.title,
     description: stripTags(job.content || job.description, 1500),
-    url: canonical("/jobs"),
+    url: canonical(`/vacancies/${job.slug}`),
     datePosted: job.createdAt || new Date().toISOString().slice(0, 10),
-    validThrough: job.deadline || undefined,
+    validThrough: job.deadline && !Number.isNaN(new Date(job.deadline).getTime()) ? job.deadline : undefined,
     employmentType,
     jobBenefits: [job.workMode ? `${job.workMode} working` : null, job.stipend ? `Stipend: ${job.stipend}` : null].filter(
       Boolean,
     ) as string[],
     hiringOrganization: {
       "@type": "Organization",
-      name: job.organization || "SARAS",
+      name: job.organization || "Employer",
     },
-    jobLocation: {
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: (job.location ?? "").split(",")[0]?.trim() || "Kathmandu",
-        addressRegion: (job.location ?? "").split(",")[1]?.trim() || undefined,
-        addressCountry: "NP",
-      },
-    },
+    jobLocation: isRemoteOnly
+      ? undefined
+      : {
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: locality || undefined,
+            addressRegion: (job.location ?? "").split(",")[1]?.trim() || undefined,
+            addressCountry: "NP",
+          },
+        },
     applicantLocationRequirements:
       job.workMode === "Remote" ? [{ "@type": "Country", name: "Nepal" }] : undefined,
     jobLocationType: job.workMode === "Remote" ? "TELECOMMUTE" : undefined,
@@ -420,7 +440,7 @@ export function articleJsonLd(
     headline: stripTags(item.title, 110),
     description: stripTags(item.description, 300),
     url: canonical(path),
-    image: item.featuredImage || `${CANONICAL_ORIGIN}/images/edu-campus-life.jpg`,
+    image: canonicalImage(item.featuredImage, "/images/edu-campus-life.jpg"),
     datePublished: item.createdAt ? new Date(item.createdAt).toISOString() : undefined,
     dateModified: item.createdAt ? new Date(item.createdAt).toISOString() : undefined,
     author: { "@type": "Organization", name: item.author || "SARAS Editorial" },
@@ -446,7 +466,7 @@ export function eventJsonLd(e: {
     name: e.title,
     description: stripTags(e.metaDescription || e.description, 300),
     url: canonical(`/events/${e.slug}`),
-    image: e.image || `${CANONICAL_ORIGIN}/images/edu-campus-life.jpg`,
+    image: canonicalImage(e.image, "/images/edu-campus-life.jpg"),
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     location: {
@@ -476,14 +496,16 @@ export function scholarshipJsonLd(sc: {
     name: sc.name,
     description: stripTags(sc.description, 300),
     url: canonical(`/scholarship/${sc.slug}`),
-    image: sc.featuredImage || `${CANONICAL_ORIGIN}/images/edu-convocation.jpg`,
+    image: canonicalImage(sc.featuredImage, "/images/edu-convocation.jpg"),
     programType: sc.category ? `${sc.category} scholarship` : "Scholarship",
-    provider: { "@id": `${CANONICAL_ORIGIN}/#organization` },
     offers: {
       "@type": "Offer",
       category: "Scholarship",
       description: sc.amount || "See scholarship details",
-      availabilityEnds: sc.applicationDeadline || undefined,
+      availabilityEnds:
+        sc.applicationDeadline && !Number.isNaN(new Date(sc.applicationDeadline).getTime())
+          ? sc.applicationDeadline
+          : undefined,
       url: canonical(`/scholarship/${sc.slug}`),
     },
   };
@@ -506,7 +528,7 @@ export function examJsonLd(e: {
     description: stripTags(e.description, 300),
     url: canonical(`/exams/${e.slug}`),
     credentialCategory: e.levelName || "Entrance examination",
-    recognizedBy: { "@type": "Organization", name: e.conductedBy || "SARAS" },
+    recognizedBy: e.conductedBy ? { "@type": "Organization", name: e.conductedBy } : undefined,
     about: { "@type": "EducationalOccupationalProgram", name: e.title },
   };
 }

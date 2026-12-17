@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==================================================================
-   MeroUni — Apple-inspired design system
+   SARAS — Apple-inspired design system
    Restrained palette, system typography, hairlines, generous space.
    ================================================================== */
 
@@ -672,26 +672,7 @@ body {
 .zoom-img {
   transition: transform 0.7s var(--ease);
 }
-.group:hover /* Small directional affordance that nudges on hover */
-.arrow-nudge {
-  display: inline-block;
-  transition: transform var(--dur-hover) var(--ease);
-}
-.group:hover .arrow-nudge {
-  transform: translateX(3px);
-}
-
-/* Media query helpers for hairline grids */
-.hairline-grid > * + * {
-  border-top: 1px solid var(--line);
-}
-@media (min-width: 768px) {
-  .hairline-grid-md > * + * {
-    border-top: 1px solid var(--line);
-  }
-}
-
-.zoom-img {
+.group:hover .zoom-img {
   transform: scale(1.04);
 }
 

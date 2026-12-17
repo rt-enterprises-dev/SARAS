@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { NOTE_LEVELS, NOTE_TYPES, PAPER_KINDS } from "@/lib/queries";
 import {
+  deleteResource,
   loadData,
+  publicIdForListing,
   saveExam,
   saveExamPaper,
   saveScholarship,
@@ -122,7 +124,10 @@ function NotesTab({ defaultType, onlySyllabus, onReport }: { defaultType: string
                 <td className="px-2 py-2.5 text-[#424245]">{ALL_NOTE_TYPES[n.noteType as keyof typeof ALL_NOTE_TYPES] ?? n.noteType}</td>
                 <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[n.reviewStatus]}>{n.reviewStatus.replace("_", " ")}</Pill></td>
                 <td className="px-2 py-2.5"><Pill tone={n.status === "published" ? "green" : "gray"}>{n.status}</Pill></td>
-                <td className="px-2 py-2.5 text-right"><button type="button" onClick={() => setEditing(n)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>
+                <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
+                  <button type="button" onClick={() => setEditing(n)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                  <button type="button" onClick={() => { if (window.confirm(`Delete “${n.title}”?`)) { onReport(deleteResource("note", n.id), "Note deleted."); if (editing !== "new" && editing?.id === n.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+                </td>
               </tr>
             ))}
           </Table>
@@ -147,8 +152,14 @@ function NoteForm({ initial, defaultType, onClose, onReport }: { initial: AdminS
   const [content, setContent] = useState(initial?.content ?? "");
   const [sourceReference, setSourceReference] = useState(initial?.sourceReference ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
+  const [pdfUrl, setPdfUrl] = useState(initial?.pdfUrl ?? "");
+  const [institutionId, setInstitutionId] = useState(initial?.institutionId ? String(initial.institutionId) : "");
   const [reviewStatus, setReviewStatus] = useState<ResourceReviewStatus>(initial?.reviewStatus ?? "draft");
   const [reviewerName, setReviewerName] = useState(initial?.reviewerName ?? "");
+  const instOptions = loadData().listings
+    .filter((l) => (l.kind === "college" || l.kind === "school" || l.kind === "preschool") && l.status !== "archived")
+    .map((l) => ({ value: String(publicIdForListing(l)), label: l.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const [status, setStatus] = useState<ResourcePublishStatus>(initial?.status ?? "draft");
 
   return (
@@ -167,6 +178,8 @@ function NoteForm({ initial, defaultType, onClose, onReport }: { initial: AdminS
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <TextInput label="Source / curriculum reference *" hint="required to publish" value={sourceReference} onChange={(e) => setSourceReference(e.target.value)} placeholder="e.g. NEB Class 11 Physics curriculum" />
         <TextInput label="Source URL" hint="https:// (optional)" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
+        <TextInput label="PDF link (optional)" hint="https:// or /uploads/..." value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} />
+        <Select label="Linked institution (optional)" value={institutionId} onChange={(e) => setInstitutionId(e.target.value)} options={[{ value: "", label: "General (not tied to one institution)" }, ...instOptions]} />
         {reviewStatus === "reviewed" && <TextInput label="Reviewer name / role" value={reviewerName} onChange={(e) => setReviewerName(e.target.value)} />}
       </div>
       <div className="mt-4 grid gap-4">
@@ -190,6 +203,10 @@ function NoteForm({ initial, defaultType, onClose, onReport }: { initial: AdminS
             questions: initial?.questions ?? [],
             sourceReference,
             sourceUrl,
+            pdfUrl: pdfUrl.trim(),
+            institutionId: institutionId ? Number(institutionId) : null,
+            universityId: initial?.universityId ?? null,
+            degreeId: initial?.degreeId ?? null,
             reviewStatus,
             reviewerName,
             status,
@@ -239,7 +256,10 @@ function PapersTab({ onReport }: { onReport: (r: { ok: boolean; error?: string }
               <td className="px-2 py-2.5 text-[#424245]">{p.hasSolution ? (p.solutionVerified ? "Verified" : "Unverified") : "None"}</td>
               <td className="px-2 py-2.5">{p.paperKind === "past_paper" ? (p.authenticityVerified ? <Pill tone="green">Confirmed</Pill> : <Pill tone="red">Unconfirmed</Pill>) : <span className="text-[12px] text-[#86868b]">Practice only</span>}</td>
               <td className="px-2 py-2.5"><Pill tone={p.status === "published" ? "green" : "gray"}>{p.status}</Pill></td>
-              <td className="px-2 py-2.5 text-right"><button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>
+              <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
+                <button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete “${p.title}”?`)) { onReport(deleteResource("paper", p.id), "Paper deleted."); if (editing !== "new" && editing?.id === p.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+              </td>
             </tr>
           ))}
         </Table>
@@ -269,6 +289,8 @@ function PaperForm({ initial, onClose, onReport }: { initial: AdminExamPaper | n
   const [solutionVerified, setSolutionVerified] = useState(initial?.solutionVerified ?? false);
   const [sourceName, setSourceName] = useState(initial?.sourceName ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
+  const [pdfUrl, setPdfUrl] = useState(initial?.pdfUrl ?? "");
+  const [solutionPdfUrl, setSolutionPdfUrl] = useState(initial?.solutionPdfUrl ?? "");
   const [authenticityVerified, setAuthenticityVerified] = useState(initial?.authenticityVerified ?? false);
   const [verificationNote, setVerificationNote] = useState(initial?.verificationNote ?? "");
   const [status, setStatus] = useState<ResourcePublishStatus>(initial?.status ?? "draft");
@@ -292,6 +314,8 @@ function PaperForm({ initial, onClose, onReport }: { initial: AdminExamPaper | n
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <TextInput label="Source name *" value={sourceName} onChange={(e) => setSourceName(e.target.value)} placeholder="e.g. Official board booklet or SARAS Editorial" />
         <TextInput label="Source URL" hint="https:// (optional)" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
+        <TextInput label="Paper PDF link (optional)" hint="https:// or /uploads/..." value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)} />
+        <TextInput label="Solution PDF link (optional)" hint="https:// or /uploads/..." value={solutionPdfUrl} onChange={(e) => setSolutionPdfUrl(e.target.value)} />
       </div>
       <div className="mt-4">
         <TextInput label="Verification / provenance note" hint={paperKind === "past_paper" ? "required to publish a past paper" : "optional"} value={verificationNote} onChange={(e) => setVerificationNote(e.target.value)} />
@@ -331,6 +355,12 @@ function PaperForm({ initial, onClose, onReport }: { initial: AdminExamPaper | n
             solutionVerified,
             sourceName,
             sourceUrl,
+            pdfUrl: pdfUrl.trim(),
+            solutionPdfUrl: solutionPdfUrl.trim(),
+            institutionId: initial?.institutionId ?? null,
+            universityId: initial?.universityId ?? null,
+            degreeId: initial?.degreeId ?? null,
+            examId: initial?.examId ?? null,
             authenticityVerified,
             verificationNote,
             status,
@@ -361,7 +391,10 @@ function ScholarshipsTab({ onReport }: { onReport: (r: { ok: boolean; error?: st
               <td className="px-2 py-2.5 text-[#424245]">{sc.applicationDeadline || "Confirm notice"}</td>
               <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[sc.reviewStatus]}>{sc.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={sc.status === "published" ? "green" : "gray"}>{sc.status}</Pill></td>
-              <td className="px-2 py-2.5 text-right"><button type="button" onClick={() => setEditing(sc)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>
+              <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
+                <button type="button" onClick={() => setEditing(sc)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete “${sc.name}”?`)) { onReport(deleteResource("scholarship", sc.id), "Scholarship deleted."); if (editing !== "new" && editing?.id === sc.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+              </td>
             </tr>
           ))}
         </Table>
@@ -426,7 +459,10 @@ function ExamsTab({ onReport }: { onReport: (r: { ok: boolean; error?: string },
               <td className="px-2 py-2.5 text-[#424245]">{e.examDate || "—"}</td>
               <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[e.reviewStatus]}>{e.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={e.status === "published" ? "green" : "gray"}>{e.status}</Pill></td>
-              <td className="px-2 py-2.5 text-right"><button type="button" onClick={() => setEditing(e)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>
+              <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
+                <button type="button" onClick={() => setEditing(e)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete “${e.title}”?`)) { onReport(deleteResource("exam", e.id), "Examination deleted."); if (editing !== "new" && editing?.id === e.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+              </td>
             </tr>
           ))}
         </Table>
@@ -500,15 +536,19 @@ function ShortCoursesTab({ onReport }: { onReport: (r: { ok: boolean; error?: st
   return (
     <div className="space-y-5">
       <Card title="Short courses" action={<Button onClick={() => setEditing("new")}>New short course</Button>}>
-        <Table head={["Title", "Type", "Duration", "Provider", "Status", ""]}>
+        <Table head={["Title", "Type", "Duration", "Provider", "Review", "Status", ""]}>
           {d.shortCourses.map((c) => (
             <tr key={c.id}>
               <td className="px-2 py-2.5 font-medium">{c.title}</td>
               <td className="px-2 py-2.5 text-[#424245]">{c.courseType || "—"}</td>
               <td className="px-2 py-2.5 text-[#424245]">{c.duration || "—"}</td>
               <td className="px-2 py-2.5 text-[#424245]">{c.institutionName || "—"}</td>
+              <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[c.reviewStatus]}>{c.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={c.status === "published" ? "green" : "gray"}>{c.status}</Pill></td>
-              <td className="px-2 py-2.5 text-right"><button type="button" onClick={() => setEditing(c)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>
+              <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
+                <button type="button" onClick={() => setEditing(c)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button type="button" onClick={() => { if (window.confirm(`Delete “${c.title}”?`)) { onReport(deleteResource("shortCourse", c.id), "Short course deleted."); if (editing !== "new" && editing?.id === c.id) setEditing(null); } }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
+              </td>
             </tr>
           ))}
         </Table>

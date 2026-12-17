@@ -46,7 +46,7 @@ export function Reveal({ children, delay = 0, y = 16, className = "", once = tru
       className={className}
       initial={{ opacity: 0, y, ...(blur ? { filter: "blur(8px)" } : {}) }}
       whileInView={{ opacity: 1, y: 0, ...(blur ? { filter: "blur(0px)" } : {}) }}
-      viewport={{ once, margin: "-70px" }}
+      viewport={{ once, amount: "some" }}
       transition={{ duration, delay, ease: EASE }}
     >
       {children}
@@ -65,7 +65,7 @@ export function Stagger({ children, className = "", gap = 0.07, delay = 0 }: { c
       className={className}
       initial="hidden"
       whileInView="show"
-      viewport={{ once: true, margin: "-70px" }}
+      viewport={{ once: true, amount: "some" }}
       variants={{ hidden: {}, show: { transition: { staggerChildren: gap, delayChildren: delay } } }}
     >
       {children}
@@ -127,7 +127,7 @@ export function TextReveal({
           className="inline-block will-change-transform"
           initial={{ y: "108%" }}
           {...(trigger === "view"
-            ? { whileInView: { y: "0%" }, viewport: { once: true, margin: "-60px" } }
+            ? { whileInView: { y: "0%" }, viewport: { once: true, amount: "some" } }
             : { animate: { y: "0%" } })}
           transition={{ duration, delay: delay + i * stagger, ease: EASE }}
         >
@@ -165,7 +165,7 @@ export function ImageReveal({
       style={{ overflow: "hidden" }}
       initial={{ clipPath: `inset(0 0 ${from} 0)` }}
       whileInView={{ clipPath: "inset(0 0 0% 0)" }}
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration, delay, ease: EASE }}
     >
       {children}
@@ -216,7 +216,7 @@ export function useSectionProgress(ref: React.RefObject<HTMLElement | null>) {
 export function Counter({ value, suffix = "", prefix = "", duration = 1.5 }: { value: number; suffix?: string; prefix?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const reduce = useReducedMotion();
-  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const inView = useInView(ref, { once: true, amount: "some" });
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
@@ -339,9 +339,11 @@ export function Pressable({
 
   if (href) {
     return (
-      <motion.a href={href} className={className} whileTap={tap} aria-label={ariaLabel}>
-        {children}
-      </motion.a>
+      <motion.span className="inline-flex" whileTap={tap}>
+        <Link href={href} className={className} aria-label={ariaLabel}>
+          {children}
+        </Link>
+      </motion.span>
     );
   }
   return (
@@ -394,6 +396,7 @@ export function BackToTop() {
 export function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = useState(items[0]?.id ?? "");
   useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
@@ -412,7 +415,17 @@ export function SectionNav({ items }: { items: { id: string; label: string }[] }
     <div className="sticky top-12 z-[55] -mx-1 mb-2 border-b border-black/[0.07] bg-[#fbfbfd]/85 py-2 backdrop-blur-xl">
       <div className="tab-bar">
         {items.map((it) => (
-          <a key={it.id} href={`#${it.id}`} className="tab-pill" data-active={active === it.id}>
+          <a
+            key={it.id}
+            href={`#${it.id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActive(it.id);
+              document.getElementById(it.id)?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="tab-pill"
+            data-active={active === it.id}
+          >
             {active === it.id && (
               <motion.span
                 layoutId="section-nav-pill"

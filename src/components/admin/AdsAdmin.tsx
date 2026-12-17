@@ -64,7 +64,7 @@ const PLACEMENT_POS = [
   { value: "page-banner", label: "Page banner (category pages)" },
   { value: "listing-card", label: "Sponsored listing card" },
 ];
-export const ADVERTISER_CATEGORIES = ["Bank", "Technology", "Laptop & computer retail", "Internet provider", "Publisher", "Bookshop", "Stationery", "Educational technology", "Training centre", "Other legitimate business"];
+export const ADVERTISER_CATEGORIES = ["School / College / University", "Study-abroad consultancy", "Bank", "Technology", "Laptop & computer retail", "Internet provider", "Publisher", "Bookshop", "Stationery", "Educational technology", "Training centre", "Other legitimate business"];
 
 function placementLabel(placements: Placement[], id: string) {
   const p = placements.find((x) => x.id === id);
@@ -129,7 +129,7 @@ export function AdsOverview() {
                 <td className="px-2 py-3 text-[#424245]">{advertiserName(advertisers, c.advertiserId)}</td>
                 <td className="px-2 py-3 text-[#424245]">{placementLabel(placements, c.placementId)}</td>
                 <td className="px-2 py-3 text-[#424245] whitespace-nowrap">{fmtDate(c.startDate)} – {fmtDate(c.endDate)}</td>
-                <td className="px-2 py-3"><Pill tone={STATUS_TONE[status]}>{status}</Pill></td>
+                <td className="px-2 py-3"><Pill tone={STATUS_TONE[status]}>{status.replace("_", " ")}</Pill></td>
                 <td className="px-2 py-3 tabular-nums">{c.impressions}</td>
                 <td className="px-2 py-3 tabular-nums">{c.clicks}</td>
                 <td className="px-2 py-3 tabular-nums">{ctr.toFixed(2)}%</td>
@@ -226,14 +226,19 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
       set("packageId", "");
       return;
     }
-    setF((p) => ({
-      ...p,
-      packageId: id,
-      price: String(pk.price),
-      endDate: todayPlus(pk.durationDays),
-      impressionLimit: pk.impressionLimit ? String(pk.impressionLimit) : "",
-      placementId: pk.placementIds.includes(p.placementId) || pk.placementIds.length === 0 ? p.placementId : pk.placementIds[0],
-    }));
+    setF((p) => {
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(p.startDate) ? new Date(`${p.startDate}T00:00:00Z`) : new Date();
+      base.setUTCDate(base.getUTCDate() + pk.durationDays);
+      const nextEnd = Number.isNaN(base.getTime()) ? todayPlus(pk.durationDays) : base.toISOString().slice(0, 10);
+      return {
+        ...p,
+        packageId: id,
+        price: String(pk.price),
+        endDate: nextEnd,
+        impressionLimit: pk.impressionLimit ? String(pk.impressionLimit) : "",
+        placementId: pk.placementIds.includes(p.placementId) || pk.placementIds.length === 0 ? p.placementId : pk.placementIds[0],
+      };
+    });
   };
 
   const ratioWarning = dims && pl ? (() => {
@@ -360,7 +365,7 @@ export function CampaignDetail({ id }: { id: string }) {
 
   return (
     <>
-      <PageTitle title={c.name} description={`${advertiserName(advertisers, c.advertiserId)} · ${placementLabel(placements, c.placementId)}`} action={<div className="flex gap-3 text-[13px]">{c.approval !== "approved" && <Link href={`/admin/advertising/campaigns/${id}/edit`} className="font-medium text-[#1f3a93] hover:underline">Edit</Link>}<Link href="/admin/advertising" className="font-medium text-[#1f3a93] hover:underline">← Advertising</Link></div>} />
+      <PageTitle title={c.name} description={`${advertiserName(advertisers, c.advertiserId)} · ${placementLabel(placements, c.placementId)}`} action={<div className="flex gap-3 text-[13px]">{c.approval !== "approved" && !c.cancelled && <Link href={`/admin/advertising/campaigns/${id}/edit`} className="font-medium text-[#1f3a93] hover:underline">Edit</Link>}<Link href="/admin/advertising" className="font-medium text-[#1f3a93] hover:underline">← Advertising</Link></div>} />
       {msg && <div className="mb-5"><Notice kind={msg.kind === "error" ? "error" : "success"}>{msg.text}</Notice></div>}
       <div className="mb-5 flex flex-wrap gap-2">
         <Pill tone={STATUS_TONE[status]}>Display: {status.replace("_", " ")}</Pill>
@@ -386,13 +391,21 @@ export function CampaignDetail({ id }: { id: string }) {
       <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1fr]">
         <Card title="Approval and display">
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {(c.approval === "draft" || c.approval === "rejected") && <Button onClick={() => act("submit", "", "Submitted for approval.")}>Submit for approval</Button>}
-              {(c.approval === "submitted" || c.approval === "pending") && <Button onClick={() => act("approve", "", "Approved. It will show during its dates.")}>Approve</Button>}
-              {c.approval === "approved" && !c.paused && <Button variant="secondary" onClick={() => act("pause", "", "Paused. Impressions stop.")}>Pause</Button>}
-              {c.approval === "approved" && c.paused && <Button onClick={() => act("resume", "", "Resumed.")}>Resume</Button>}
-            </div>
-            {(c.approval === "submitted" || c.approval === "pending") && (
+            {c.cancelled ? (
+              <p className="text-[13px] font-medium text-[#9b1c1c]">This campaign is cancelled and cannot be reactivated. Create a renewal draft to run it again.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(c.approval === "draft" || c.approval === "rejected") && <Button onClick={() => act("submit", "", "Submitted for approval.")}>Submit for approval</Button>}
+                {(c.approval === "submitted" || c.approval === "pending") && (
+                  <Button onClick={() => act("approve", "", c.price > 0 && c.paymentStatus !== "confirmed" ? "Approved. Awaiting manual payment confirmation before activation." : "Approved. It will show during its dates.")}>
+                    Approve
+                  </Button>
+                )}
+                {c.approval === "approved" && !c.paused && <Button variant="secondary" onClick={() => act("pause", "", "Paused. Impressions stop.")}>Pause</Button>}
+                {c.approval === "approved" && c.paused && <Button onClick={() => act("resume", "", "Resumed.")}>Resume</Button>}
+              </div>
+            )}
+            {!c.cancelled && (c.approval === "submitted" || c.approval === "pending") && (
               <div className="grid gap-2 rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-3">
                 <TextInput label="Rejection reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Shown to the advertiser; e.g. creative does not meet guidelines" />
                 <div><Button variant="danger" onClick={() => { act("reject", reason, "Rejected."); setReason(""); }}>Reject advertisement</Button></div>
@@ -426,10 +439,12 @@ export function CampaignDetail({ id }: { id: string }) {
                 setMsg(r.ok ? { kind: "success", text: "Renewal drafted. Submit it for approval from the Advertising list." } : { kind: "error", text: r.error ?? "Could not renew." });
               }}>Create renewal draft</Button></div>
             </div>
-            <div className="grid gap-2 border-t border-black/[0.07] pt-4">
-              <TextInput label="Cancellation note" value={cancelNote} onChange={(e) => setCancelNote(e.target.value)} />
-              <div><Button variant="danger" onClick={() => { if (window.confirm("Cancel this campaign? It stops showing immediately and cannot be re-activated.")) { act("cancel", cancelNote, "Cancelled."); } }}>Cancel campaign</Button></div>
-            </div>
+            {!c.cancelled && (
+              <div className="grid gap-2 border-t border-black/[0.07] pt-4">
+                <TextInput label="Cancellation note" value={cancelNote} onChange={(e) => setCancelNote(e.target.value)} />
+                <div><Button variant="danger" onClick={() => { if (window.confirm("Cancel this campaign? It stops showing immediately and cannot be re-activated.")) { act("cancel", cancelNote, "Cancelled."); } }}>Cancel campaign</Button></div>
+              </div>
+            )}
           </div>
         </Card>
       </div>
@@ -464,6 +479,7 @@ export function CampaignDetail({ id }: { id: string }) {
 /* Placements                                                           */
 /* ------------------------------------------------------------------ */
 export function PlacementAdmin() {
+  useAdminSync();
   const [editing, setEditing] = useState<Placement | "new" | null>(null);
   const list = listPlacements();
   return (
@@ -513,9 +529,14 @@ function PlacementForm({ initial, onClose }: { initial: Placement | null; onClos
         </div>
         <fieldset className="mt-5">
           <legend className="mb-2 text-[12.5px] font-medium text-[#424245]">Pages</legend>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {PAGE_KEYS.map((p) => <Check key={p.value} label={p.label} checked={f.pages.includes(p.value)} onChange={() => togglePage(p.value)} />)}
+          <div className="mb-3">
+            <Check label="All pages (site-wide)" checked={f.pages.includes("*")} onChange={(v) => set("pages", v ? ["*"] : ["home"])} />
           </div>
+          {!f.pages.includes("*") && (
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              {PAGE_KEYS.map((p) => <Check key={p.value} label={p.label} checked={f.pages.includes(p.value)} onChange={() => togglePage(p.value)} />)}
+            </div>
+          )}
         </fieldset>
         <div className="mt-5 flex flex-wrap gap-5">
           <Check label="Exclusive (only one campaign at a time)" checked={f.exclusive} onChange={(v) => set("exclusive", v)} />
@@ -540,6 +561,7 @@ function PlacementForm({ initial, onClose }: { initial: Placement | null; onClos
 /* Packages                                                             */
 /* ------------------------------------------------------------------ */
 export function PackageAdmin() {
+  useAdminSync();
   const [editing, setEditing] = useState<Package | "new" | null>(null);
   const list = listPackages();
   const placements = listPlacements();
@@ -594,6 +616,7 @@ function PackageForm({ initial, onClose }: { initial: Package | null; onClose: (
     void _id;
     return rest;
   });
+  const [featuresText, setFeaturesText] = useState(() => (initial?.features ?? []).join("\n"));
   const [err, setErr] = useState("");
   const set = <K extends keyof Omit<Package, "id">>(k: K, v: Omit<Package, "id">[K]) => setF((p) => ({ ...p, [k]: v }));
   return (
@@ -616,7 +639,7 @@ function PackageForm({ initial, onClose }: { initial: Package | null; onClose: (
             ))}
           </div>
         </fieldset>
-        <div className="mt-5"><TextArea label="Package features" hint="one per line" value={f.features.join("\n")} onChange={(e) => set("features", e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))} /></div>
+        <div className="mt-5"><TextArea label="Package features" hint="one per line" value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} /></div>
         <div className="mt-5 flex flex-wrap gap-5">
           <Check label="Exclusive package" checked={Boolean(f.exclusive)} onChange={(v) => set("exclusive", v)} />
           <Check label="Price negotiable / custom" checked={Boolean(f.negotiable)} onChange={(v) => set("negotiable", v)} />
@@ -625,7 +648,7 @@ function PackageForm({ initial, onClose }: { initial: Package | null; onClose: (
         </div>
         {err && <div className="mt-4"><Notice kind="error">{err}</Notice></div>}
         <div className="mt-5 flex gap-3">
-          <Button onClick={() => { const r = savePackage(initial?.id ?? null, f); if (!r.ok) { setErr(r.error ?? ""); return; } onClose(); }}>Save package</Button>
+          <Button onClick={() => { const r = savePackage(initial?.id ?? null, { ...f, features: featuresText.split("\n").map((s) => s.trim()).filter(Boolean) }); if (!r.ok) { setErr(r.error ?? ""); return; } onClose(); }}>Save package</Button>
           <Button variant="secondary" onClick={onClose}>Close</Button>
         </div>
       </Card>
@@ -637,6 +660,7 @@ function PackageForm({ initial, onClose }: { initial: Package | null; onClose: (
 /* Advertisers                                                          */
 /* ------------------------------------------------------------------ */
 export function AdvertiserAdmin() {
+  useAdminSync();
   const [editing, setEditing] = useState<Advertiser | "new" | null>(null);
   const list = listAdvertisers();
   const campaigns = listCampaigns();

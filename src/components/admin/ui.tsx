@@ -1,8 +1,7 @@
 "use client";
 // Shared Super Admin UI primitives. Visual language matches the existing SARAS admin console
 // (white cards, hairline borders, pill buttons, system type).
-import { useState, type ChangeEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
-import { useEffect } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 import { LIMITS, getAdminVersion, subscribeAdmin } from "@/lib/admin-store";
 
 export function useAdminSync(): number {
@@ -82,7 +81,8 @@ const inputCls = "mt-1 w-full rounded-[10px] border border-black/[0.12] bg-[#fbf
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   const { label, hint, id, ...rest } = props;
-  const fid = id ?? `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  const autoId = useId();
+  const fid = id ?? autoId;
   return (
     <div>
       <Label htmlFor={fid} hint={hint}>{label}</Label>
@@ -93,7 +93,8 @@ export function TextInput(props: InputHTMLAttributes<HTMLInputElement> & { label
 
 export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: string }) {
   const { label, hint, id, ...rest } = props;
-  const fid = id ?? `t-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  const autoId = useId();
+  const fid = id ?? autoId;
   return (
     <div>
       <Label htmlFor={fid} hint={hint}>{label}</Label>
@@ -104,7 +105,8 @@ export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement> & { 
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: { value: string; label: string }[]; hint?: string }) {
   const { label, options, hint, id, ...rest } = props;
-  const fid = id ?? `s-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  const autoId = useId();
+  const fid = id ?? autoId;
   return (
     <div>
       <Label htmlFor={fid} hint={hint}>{label}</Label>
@@ -162,8 +164,8 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
       <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
         <thead>
           <tr className="border-b border-black/[0.08] text-[11.5px] uppercase tracking-[0.06em] text-[#6e7178]">
-            {head.map((h) => (
-              <th key={h} className="px-2 py-2.5 font-semibold">{h}</th>
+            {head.map((h, i) => (
+              <th key={`${h}-${i}`} className="px-2 py-2.5 font-semibold">{h}</th>
             ))}
           </tr>
         </thead>
@@ -208,7 +210,9 @@ export async function readImage(file: File, maxBytes: number): Promise<{ ok: tru
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
   const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
-  const isWebp = head[0] === 0x52 && head[1] === 0x49 && head[8] === 0x57 && head[9] === 0x45;
+  const isWebp =
+    head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 &&
+    head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50;
   if (!isJpeg && !isPng && !isWebp) return { ok: false, error: "The file content is not a valid image." };
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
@@ -216,6 +220,15 @@ export async function readImage(file: File, maxBytes: number): Promise<{ ok: tru
     r.onerror = () => reject(new Error("Could not read the file."));
     r.readAsDataURL(file);
   });
+  if (typeof Image !== "undefined") {
+    const dimOk = await new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0 && img.naturalWidth <= 8000 && img.naturalHeight <= 8000);
+      img.onerror = () => resolve(false);
+      img.src = dataUrl;
+    });
+    if (!dimOk) return { ok: false, error: "Image could not be decoded or exceeds 8000 × 8000 px." };
+  }
   return { ok: true, dataUrl };
 }
 
@@ -233,18 +246,25 @@ export function ImageField({
   hint?: string;
 }) {
   const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
   const handle = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await readImage(f, maxBytes);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    try {
+      const res = await readImage(f, maxBytes);
+      if (!res.ok) {
+        setError(res.error);
+        if (inputRef.current) inputRef.current.value = "";
+        return;
+      }
+      setError("");
+      onChange(res.dataUrl);
+    } catch {
+      setError("Could not read the selected image.");
+      if (inputRef.current) inputRef.current.value = "";
     }
-    setError("");
-    onChange(res.dataUrl);
   };
-  const id = `img-${label.replace(/\W+/g, "-").toLowerCase()}`;
   return (
     <div>
       <Label htmlFor={id} hint={hint ?? `JPG, PNG or WebP · max ${Math.round(maxBytes / 1024)} KB`}>{label}</Label>
@@ -253,9 +273,9 @@ export function ImageField({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="" className="h-16 w-24 rounded-[10px] border border-black/[0.08] object-cover" />
         )}
-        <input id={id} type="file" accept="image/jpeg,image/png,image/webp" onChange={handle} className="text-[13px] text-[#424245] file:mr-3 file:rounded-full file:border-0 file:bg-[#f5f4f0] file:px-3.5 file:py-1.5 file:text-[12.5px] file:font-medium" />
+        <input ref={inputRef} id={id} type="file" accept="image/jpeg,image/png,image/webp" onChange={handle} className="text-[13px] text-[#424245] file:mr-3 file:rounded-full file:border-0 file:bg-[#f5f4f0] file:px-3.5 file:py-1.5 file:text-[12.5px] file:font-medium" />
         {value && (
-          <button type="button" onClick={() => onChange(null)} className="text-[12.5px] font-medium text-[#9b1c1c] hover:underline">
+          <button type="button" onClick={() => { onChange(null); if (inputRef.current) inputRef.current.value = ""; }} className="text-[12.5px] font-medium text-[#9b1c1c] hover:underline">
             Remove
           </button>
         )}

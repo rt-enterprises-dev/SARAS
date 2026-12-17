@@ -9,8 +9,8 @@ import { InstitutionCardCover, InstitutionLogo } from "@/components/institution-
 import { EASE } from "@/components/motion";
 import { useStudent } from "@/components/student-context";
 import { inferInstitutionKind } from "@/lib/media";
-import { imageSrc } from "@/lib/site";
-import { placeLabel } from "@/lib/copy";
+import { imageSrc, safeHttpUrl, stripHtml } from "@/lib/site";
+import { placeLabel, publicVerificationLabel } from "@/lib/copy";
 
 type ComparedCollege = {
   id: number;
@@ -20,6 +20,8 @@ type ComparedCollege = {
   levels: string[];
   instituteType: string | null;
   isVerified: boolean;
+  verificationStatus?: string | null;
+  scholarship?: string | null;
   district: string | null;
   city: string | null;
   featuredImg: string | null;
@@ -50,16 +52,16 @@ type Suggestion = {
 
 const PRESETS = [
   {
-    label: "Top IT colleges",
-    slugs: ["techspire-college-4jorzn", "model-institute-of-technology-mit", "orchid-college-kathmandu-fee-structure-guide"],
+    label: "IT & computing",
+    slugs: ["deerwalk-institute-of-technology", "prime-college", "nepal-college-of-information-technology"],
   },
   {
-    label: "Valley private picks",
-    slugs: ["kathmandu-don-bosco-college", "padmashree-international-college-7b7aud", "samriddhi-college"],
+    label: "Management & MBA",
+    slugs: ["ace-institute-of-management", "uniglobe-college", "kathmandu-university-school-of-management"],
   },
   {
-    label: "International degrees",
-    slugs: ["techspire-college-4jorzn", "iims-college-uh1hxt", "model-institute-of-technology-mit"],
+    label: "Engineering & science",
+    slugs: ["institute-of-engineering-pulchowk-campus", "kathmandu-university-school-of-engineering", "amrit-science-campus"],
   },
 ];
 
@@ -87,6 +89,7 @@ function PickerSlot({
   useEffect(() => {
     if (!query.trim()) {
       setResults([]);
+      setLoading(false);
       return;
     }
     const ctrl = new AbortController();
@@ -227,9 +230,13 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
   }, [items]);
 
   const copyUrl = async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked in restricted context */
+    }
   };
 
   const slotsRemaining = Math.max(0, 3 - items.length);
@@ -332,7 +339,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
 
         {!loading &&
           Array.from({ length: slotsRemaining }).map((_, i) => (
-            <PickerSlot key={`slot-${i}`} existing={slugSet} onSelect={(sl) => updateSlugs([...slugs, sl])} />
+            <PickerSlot key={`slot-${i}`} existing={slugSet} onSelect={(sl) => updateSlugs([...items.map((x) => x.slug), sl])} />
           ))}
       </div>
 
@@ -376,7 +383,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                 <td className="px-5 py-4 text-[13px] text-[#86868b]">Type &amp; status</td>
                 {items.map((c) => (
                   <td key={c.slug} className="px-5 py-4 text-[#1d1d1f]">
-                    {[c.instituteType, c.isVerified ? "Verified" : "Listed"].filter(Boolean).join(" · ")}
+                    {[c.instituteType, publicVerificationLabel(c.verificationStatus, c.isVerified)].filter(Boolean).join(" · ")}
                   </td>
                 ))}
               </tr>
@@ -384,7 +391,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                 <td className="px-5 py-4 text-[13px] text-[#86868b]">Location</td>
                 {items.map((c) => (
                   <td key={c.slug} className="px-5 py-4 text-[#424245]">
-                    {[c.city, c.district].filter(Boolean).join(", ") || "Nepal"}
+                    {placeLabel(c, "Nepal")}
                   </td>
                 ))}
               </tr>
@@ -474,7 +481,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
               <tr>
                 <td className="px-5 py-4 text-[13px] text-[#86868b]">Scholarships</td>
                 {items.map((c) => {
-                  const sText = c.programs.find((p) => p.scholarship)?.scholarship;
+                  const sText = c.programs.find((p) => p.scholarship)?.scholarship || stripHtml(c.scholarship);
                   return (
                     <td key={c.slug} className="px-5 py-4 text-[13px] text-[#424245]">
                       {sText || <span className="text-[#86868b]">Check admission office</span>}
@@ -487,8 +494,8 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                 {items.map((c) => (
                   <td key={c.slug} className="px-5 py-4 text-[13px] text-[#424245]">
                     {c.phones.length > 0 && <p>{c.phones.join(" · ")}</p>}
-                    {c.websiteUrl && (
-                      <a href={c.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-block text-[#1f3a93] hover:underline">
+                    {safeHttpUrl(c.websiteUrl) && (
+                      <a href={safeHttpUrl(c.websiteUrl)} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-block text-[#1f3a93] hover:underline">
                         Official website ↗
                       </a>
                     )}

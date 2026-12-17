@@ -26,7 +26,7 @@ export function ShortlistClient() {
       const raw = localStorage.getItem(DOCS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setCheckedDocs(parsed as string[]);
+        if (Array.isArray(parsed)) setCheckedDocs(parsed.filter((d): d is string => typeof d === "string" && DOCS.includes(d)));
       }
     } catch {
       /* ignore */
@@ -82,7 +82,7 @@ export function ShortlistClient() {
                   href={`/compare?slugs=${saved.slice(0, 3).map((s) => encodeURIComponent(s.slug)).join(",")}`}
                   className="btn btn-primary !min-h-[36px] !px-4 !text-[13px]"
                 >
-                  Compare top {Math.min(3, saved.length)}
+                  Compare {Math.min(3, saved.length)}
                 </Link>
               )}
             </div>
@@ -141,6 +141,7 @@ export function ShortlistClient() {
                     </div>
                   </div>
                   <textarea
+                    aria-label={`Private notes for ${item.name}`}
                     value={item.note}
                     onChange={(e) => updateSaved(item.slug, { note: e.target.value })}
                     rows={2}

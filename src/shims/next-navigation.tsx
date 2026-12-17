@@ -89,6 +89,9 @@ export function RouterProvider({ children }: { children: ReactNode }) {
       }
     };
     const onPopState = () => {
+      const h = window.location.hash;
+      // Ignore bare in-page section anchors (e.g. #overview) so they never reset the hash route to "/".
+      if (h && !h.startsWith("#/")) return;
       const next = readInitialLocation();
       setLoc((prev) =>
         prev.pathname === next.pathname && prev.search === next.search ? prev : next,

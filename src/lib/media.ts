@@ -1,6 +1,7 @@
 // Client-safe editorial image mappings for SARAS educational categories,
 // disciplines, and degrees. All paths point to locally hosted, rights-cleared
 // images under /public/images/ — never remote hotlinks.
+import { imageSrc } from "@/lib/site";
 
 export const CATEGORY_IMAGES = {
   heroCampus: "/images/hero-campus.jpg",
@@ -97,9 +98,10 @@ export function inferInstitutionKind(
 ): InstitutionKind {
   const cats = (schoolCategories ?? []).map((c) => c.toLowerCase());
   const lvls = (levels ?? []).map((l) => l.toLowerCase());
+  const isEarlyCat = (c: string) => /playgroup|nursery|kindergarten|pre-primary|montessori/.test(c);
   if (
-    lvls.some((l) => l.includes("early")) ||
-    cats.some((c) => /playgroup|nursery|kindergarten|pre-primary|montessori/.test(c))
+    (lvls.some((l) => l.includes("early")) && !lvls.includes("college")) ||
+    (cats.length > 0 && cats.every(isEarlyCat) && !lvls.includes("college"))
   ) {
     return "early";
   }
@@ -148,10 +150,9 @@ export function institutionCover(
   kind: InstitutionKind,
   official?: string | null,
 ): { src: string; alt: string; illustrative: boolean } {
-  const own = (official ?? "").trim();
-  const isLocal = own.startsWith("/") && !own.startsWith("//") && !own.includes("..");
-  if (isLocal) {
-    return { src: own.replace(/ /g, "%20"), alt: `${name} campus photograph`, illustrative: false };
+  const own = imageSrc(official);
+  if (own) {
+    return { src: own, alt: `${name} campus photograph`, illustrative: false };
   }
   const pool = COVER_POOLS[kind] ?? COVER_POOLS.college;
   return { src: pool[hash(name) % pool.length], alt: COVER_ALT[kind], illustrative: true };

@@ -4,8 +4,8 @@
 //  - GET  /api/compare?q=... | ?slugs=...
 //  - GET  /api/match?...
 //  - GET  /api/health
-// Also hides browser broken-image icons for the 22 JPGs absent from the repository's
-// public/images/ directory so the repo's own background colors and gradient scrims show.
+// Also degrades any unexpectedly failed /images/* asset gracefully to its container's
+// background surface instead of showing a broken-image icon.
 import { store } from "@/db/store";
 import { addEnquiry } from "@/lib/admin-store";
 import { saraScore } from "@/lib/copy";
@@ -59,7 +59,11 @@ async function handleContact(init?: RequestInit): Promise<Response> {
   let body: Record<string, unknown>;
   try {
     const raw = typeof init?.body === "string" ? init.body : "";
-    body = JSON.parse(raw) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid JSON body" }, 400);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
@@ -136,7 +140,8 @@ function handleCompare(url: URL): Response {
         .filter((u) => uniIds.has(u.id))
         .map((u) => ({ id: u.id, fullname: u.fullname, slug: u.slug, qsRanking: u.qsRanking }));
       const scoreRow = store.institutionScores.find((r) => r.entityType === "institution" && r.entityId === inst.id);
-      const programs = asList(inst.programs)
+      const allPrograms = asList(inst.programs);
+      const programs = allPrograms
         .slice(0, 6)
         .map((p) => {
           const prog = (p.program ?? p.degree ?? {}) as Loose;
@@ -162,6 +167,8 @@ function handleCompare(url: URL): Response {
         levels: inst.levels,
         instituteType: inst.instituteType,
         isVerified: inst.isVerified,
+        verificationStatus: inst.verificationStatus,
+        scholarship: inst.scholarship,
         district: inst.district,
         city: inst.city,
         featuredImg: inst.featuredImg,
@@ -177,7 +184,7 @@ function handleCompare(url: URL): Response {
         profileScore: saraScore({
           degreeCount: degrees.length,
           universityCount: universities.length,
-          feeCount: programs.filter((p) => p.fee && /\d/.test(p.fee)).length,
+          feeCount: allPrograms.filter((p) => typeof p.fee === "string" && /\d/.test(p.fee)).length,
           facilityCount: facilities.length,
           hasContact: Boolean(inst.websiteUrl) || phones.length > 0,
           locationParts: (inst.city?.trim() ? 1 : 0) + (inst.district?.trim() ? 1 : 0),
@@ -226,28 +233,41 @@ function handleMatch(url: URL): Response {
         hasContact: Boolean(inst.websiteUrl) || phones.length > 0,
         locationParts: (inst.city ? 1 : 0) + (inst.district ? 1 : 0),
       });
+      if (inst.verificationStatus === "sample") return null;
+      const scoreRow = store.institutionScores.find((row) => row.entityType === "institution" && row.entityId === inst.id);
+      const hasVerifiedScore = Boolean(scoreRow && scoreRow.overallScore !== null && scoreRow.verifiedCriteriaCount > 0);
       const priorityScore = priority === "programs"
-        ? Math.min(100, allDegrees.length * 18)
+        ? Math.min(100, (level === "school" ? programs.length : allDegrees.length) * 18)
         : priority === "scholarship"
           ? (inst.scholarship ? 100 : profileScore * 0.6)
-          : profileScore;
+          : priority === "verified"
+            ? Math.min(100, profileScore + (inst.isVerified ? 35 : 0))
+            : hasVerifiedScore
+              ? 100 + (scoreRow!.overallScore as number)
+              : profileScore + (inst.isVerified ? 15 : 0);
+      const normalizedScore = Math.min(100, hasVerifiedScore && priority === "ranked" ? (scoreRow!.overallScore as number) : priorityScore);
       const inValley = valley.has(inst.district ?? "");
+      const earlyOnly =
+        inst.schoolCategories.length > 0 &&
+        inst.schoolCategories.every((c) => /playgroup|nursery|kindergarten|pre-primary|montessori/i.test(c));
       const eligible =
-        (level === "school" ? inst.levels.includes("School") : inst.levels.includes("College") && fieldDegrees.length > 0) &&
+        (level === "school"
+          ? inst.levels.includes("School") && !earlyOnly
+          : inst.levels.includes("College") && fieldDegrees.length > 0) &&
         (location === "any" || (location === "valley" ? inValley : !inValley)) &&
         (type === "any" || inst.instituteType === type);
       if (!eligible) return null;
 
       const discipline = store.disciplines.find((row) => row.id === disciplineId);
+      const firstNumericFee = programs.map((p) => asStr(p.fee)).find((f) => f && /\d/.test(f)) ?? null;
       const reasons = [
         level === "school"
-          ? "Offers a school pathway in the starter directory"
+          ? "Offers a secondary / +2 school pathway"
           : `Lists ${fieldDegrees.map((degree) => degree.shortName || degree.title).slice(0, 3).join(", ")}${discipline ? ` in ${discipline.title}` : ""}`,
         location === "any" ? `Located in ${inst.district ?? "Nepal"}` : location === "valley" ? "Inside Kathmandu Valley" : "Outside Kathmandu Valley",
         inst.isVerified ? "Verified by the Super Admin" : "Starter profile — verification still pending",
       ];
-      const matchPercent = Math.min(98, Math.round(58 + priorityScore * 0.32 + (inst.isVerified ? 4 : 0)));
-      const scoreRow = store.institutionScores.find((row) => row.entityType === "institution" && row.entityId === inst.id);
+      const matchPercent = Math.min(98, Math.round(58 + normalizedScore * 0.32 + (inst.isVerified ? 4 : 0)));
       return {
         id: inst.id,
         slug: inst.slug,
@@ -263,7 +283,7 @@ function handleMatch(url: URL): Response {
         logo: resolveInstitutionLogo(inst.slug, inst.logo),
         university: university?.fullname ?? null,
         degrees: (level === "school" ? asList(inst.programs).map((program) => asStr(program.title)).filter(Boolean) : fieldDegrees.map((degree) => degree.shortName || degree.title)).slice(0, 5),
-        feeHint: null,
+        feeHint: firstNumericFee,
         verifiedScore: scoreRow?.overallScore ?? null,
         verifiedCriteriaCount: scoreRow?.verifiedCriteriaCount ?? 0,
         reasons,

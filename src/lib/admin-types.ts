@@ -137,6 +137,7 @@ export type Job = {
   status: "draft" | "published" | "archived";
   review: "pending" | "approved" | "rejected";
   sponsored: boolean;
+  isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -207,6 +208,11 @@ export type AdminStudyNote = {
   questions: NoteQuestion[];
   sourceReference: string;
   sourceUrl: string;
+  pdfUrl?: string;
+  coverImage?: string;
+  institutionId?: number | null;
+  universityId?: number | null;
+  degreeId?: number | null;
   reviewStatus: ResourceReviewStatus;
   reviewerName: string;
   isVerified: boolean;
@@ -234,6 +240,13 @@ export type AdminExamPaper = {
   solutionVerified: boolean;
   sourceName: string;
   sourceUrl: string;
+  pdfUrl?: string;
+  solutionPdfUrl?: string;
+  programName?: string;
+  institutionId?: number | null;
+  universityId?: number | null;
+  degreeId?: number | null;
+  examId?: number | null;
   authenticityVerified: boolean;
   verificationNote: string;
   status: ResourcePublishStatus;
@@ -309,6 +322,8 @@ export type LandingSectionOverride = {
   primaryCtaHref?: string;
   secondaryCtaLabel?: string;
   secondaryCtaHref?: string;
+  imageUrl?: string;
+  imageAlt?: string;
   isVisible: boolean;
   sortOrder: number;
   config: Record<string, unknown>;
@@ -322,7 +337,10 @@ export type AdminCmsPage = {
   subtitle: string;
   heroImage: string;
   heroImageAlt: string;
+  metaTitle?: string;
   metaDescription: string;
+  keywords?: string[];
+  noIndex?: boolean;
   blocks: CmsBlock[];
   status: ResourcePublishStatus;
   updatedAt: string;
@@ -518,6 +536,7 @@ export type AuditEntry = { at: string; actor: string; action: string; entity: st
 
 export type AdminData = {
   seq: number;
+  seededCatalog?: boolean;
   listings: Listing[];
   jobs: Job[];
   disciplines: AdminDiscipline[];

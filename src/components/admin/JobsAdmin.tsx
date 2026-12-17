@@ -5,12 +5,13 @@ import { useRouter } from "@/shims/next-navigation";
 import Link from "@/shims/next-link";
 import { ALL_DISTRICTS } from "@/lib/nepal";
 import { isJobLive, listListings, loadData, reviewJob, saveJob, setJobStatus, todayStr, type Job } from "@/lib/admin-store";
-import { Button, Card, Check, Empty, Notice, PageTitle, Pill, Select, Table, TextArea, TextInput, fmtDate } from "@/components/admin/ui";
+import { Button, Card, Check, Empty, Notice, PageTitle, Pill, Select, Table, TextArea, TextInput, fmtDate, useAdminSync } from "@/components/admin/ui";
 
 const JOB_TYPES = ["Internship", "Part-Time", "Full-Time", "Fellowship", "Contract"] as const;
 const WORK_MODES = ["On-site", "Remote", "Hybrid"] as const;
 
 export function JobList() {
+  useAdminSync();
   const router = useRouter();
   const jobs = loadData().jobs;
   const today = todayStr();
@@ -28,13 +29,17 @@ export function JobList() {
           <Table head={["Title", "Employer", "Type", "Deadline", "Review", "Status", "Public", ""]}>
             {jobs.map((j) => (
               <tr key={j.id}>
-                <td className="px-2 py-3 font-medium">{j.title}{j.sponsored && <span className="ml-2"><Pill tone="amber">Sponsored</Pill></span>}</td>
+                <td className="px-2 py-3 font-medium">
+                  {j.title}
+                  {j.isSample && <span className="ml-2"><Pill tone="blue">Sample</Pill></span>}
+                  {j.sponsored && <span className="ml-2"><Pill tone="amber">Sponsored</Pill></span>}
+                </td>
                 <td className="px-2 py-3 text-[#424245]">{j.employerName || "—"}</td>
                 <td className="px-2 py-3 text-[#424245]">{j.jobType}</td>
                 <td className={`px-2 py-3 ${j.deadline && j.deadline < today ? "text-[#9b1c1c]" : "text-[#424245]"}`}>{fmtDate(j.deadline)}{j.deadline && j.deadline < today ? " (expired)" : ""}</td>
                 <td className="px-2 py-3"><Pill tone={j.review === "approved" ? "green" : j.review === "rejected" ? "red" : "amber"}>{j.review}</Pill></td>
                 <td className="px-2 py-3"><Pill tone={j.status === "published" ? "green" : "gray"}>{j.status}</Pill></td>
-                <td className="px-2 py-3">{isJobLive(j, today) ? <Pill tone="green">Live</Pill> : <span className="text-[#86868b]">Not live</span>}</td>
+                <td className="px-2 py-3">{isJobLive(j, today) ? (j.isSample ? <Pill tone="blue">Preview</Pill> : <Pill tone="green">Live</Pill>) : <span className="text-[#86868b]">Not live</span>}</td>
                 <td className="px-2 py-3 text-right"><Link href={`/admin/jobs/${j.id}`} className="font-medium text-[#1f3a93] hover:underline">Manage</Link></td>
               </tr>
             ))}
@@ -140,26 +145,37 @@ export function JobForm({ job }: { job?: Job }) {
 }
 
 export function JobDetail({ id }: { id: string }) {
+  useAdminSync();
   const job = loadData().jobs.find((j) => j.id === id);
-  const [msg, setMsg] = useState<string>("");
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const router = useRouter();
   if (!job) return <Empty title="Job not found" text="It may have been archived." />;
   const live = isJobLive(job);
+  const report = (r: { ok: boolean; error?: string }, ok: string) =>
+    setMsg(r.ok ? { kind: "success", text: ok } : { kind: "error", text: r.error ?? "Action failed." });
   return (
     <>
-      <PageTitle title={job.title} description={`${job.employerName || "Employer not set"} · ${job.jobType} · ${job.workMode}`} action={<Button variant="secondary" onClick={() => router.push(`/admin/jobs/${id}/edit`)}>Edit</Button>} />
-      {msg && <div className="mb-5"><Notice kind="success">{msg}</Notice></div>}
+      <PageTitle title={job.title} description={`${job.employerName || "Employer not set"} · ${job.jobType} · ${job.workMode}`} action={<div className="flex items-center gap-3"><Button variant="secondary" onClick={() => router.push(`/admin/jobs/${id}/edit`)}>Edit</Button><Link href="/admin/jobs" className="text-[13px] font-medium text-[#1f3a93] hover:underline">← All jobs</Link></div>} />
+      {msg && <div className="mb-5"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
       <div className="mb-5 flex flex-wrap gap-2">
         <Pill tone={job.review === "approved" ? "green" : job.review === "rejected" ? "red" : "amber"}>Review: {job.review}</Pill>
         <Pill tone={job.status === "published" ? "green" : "gray"}>{job.status}</Pill>
+        {job.isSample && <Pill tone="blue">Sample / preview</Pill>}
         {job.sponsored && <Pill tone="amber">Sponsored</Pill>}
-        <Pill tone={live ? "green" : "gray"}>{live ? "Live now" : "Not live"}</Pill>
+        <Pill tone={live ? (job.isSample ? "blue" : "green") : "gray"}>{live ? (job.isSample ? "Preview shown" : "Live now") : "Not live"}</Pill>
       </div>
       <div className="mb-5 flex flex-wrap gap-2">
-        <Button onClick={() => { reviewJob(id, "approved"); setMsg("Approved."); }}>Approve</Button>
-        <Button variant="danger" onClick={() => { reviewJob(id, "rejected"); setMsg("Rejected. It will not be shown publicly."); }}>Reject</Button>
-        <Button variant="secondary" onClick={() => { setJobStatus(id, job.status === "published" ? "draft" : "published"); setMsg(job.status === "published" ? "Moved to draft." : "Published (approval still required)."); }}>{job.status === "published" ? "Unpublish" : "Publish"}</Button>
-        <Button variant="outline" onClick={() => { setJobStatus(id, "archived"); setMsg("Archived."); }}>Archive</Button>
+        <Button onClick={() => report(reviewJob(id, "approved"), "Approved.")}>Approve</Button>
+        <Button variant="danger" onClick={() => report(reviewJob(id, "rejected"), "Rejected. It will not be shown publicly.")}>Reject</Button>
+        <Button variant="secondary" onClick={() => {
+          const nextStatus = job.status === "published" ? "draft" : "published";
+          report(setJobStatus(id, nextStatus), nextStatus === "draft" ? "Moved to draft." : "Published (approval still required).");
+        }}>{job.status === "published" ? "Unpublish" : "Publish"}</Button>
+        {job.status !== "archived" ? (
+          <Button variant="outline" onClick={() => report(setJobStatus(id, "archived"), "Archived.")}>Archive</Button>
+        ) : (
+          <Button variant="outline" onClick={() => report(setJobStatus(id, "draft"), "Restored to draft.")}>Restore to draft</Button>
+        )}
       </div>
       <Card title="Details">
         <dl className="grid gap-3 text-[13.5px] md:grid-cols-2">

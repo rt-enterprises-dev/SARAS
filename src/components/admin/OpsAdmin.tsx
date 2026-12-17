@@ -11,9 +11,11 @@ import {
   businessReport,
   campaignAnalytics,
   changePassword,
+  deleteEnquiry,
   exportAdminBackup,
   isJobLive,
   listListings,
+  listingIsVerified,
   listPlacements,
   loadData,
   lockoutState,
@@ -38,12 +40,13 @@ export function Dashboard() {
   const a = campaignAnalytics();
   const rep = businessReport();
   const byKind = (k: string) => d.listings.filter((l) => l.kind === k).length;
-  const verified = d.listings.filter((l) => l.verification.status === "verified").length;
+  const verified = d.listings.filter((l) => listingIsVerified(l, today)).length;
   const unverified = d.listings.filter((l) => l.verification.status === "unverified").length;
   const pendingVerify = d.listings.filter((l) => l.verification.status === "pending").length;
   const published = d.listings.filter((l) => l.status === "published").length;
   const featured = d.listings.filter((l) => l.featured).length;
-  const liveJobs = d.jobs.filter((j) => isJobLive(j, today)).length;
+  const liveJobs = d.jobs.filter((j) => isJobLive(j, today) && !j.isSample).length;
+  const previewJobs = d.jobs.filter((j) => isJobLive(j, today) && j.isSample).length;
   const pendingJobs = d.jobs.filter((j) => j.review === "pending").length;
   const newEnquiries = d.enquiries.filter((e) => e.status === "new").length;
   const unreviewedNotes = d.studyNotes.filter((n) => n.reviewStatus !== "reviewed").length;
@@ -82,7 +85,7 @@ export function Dashboard() {
         <Stat label="Degrees & programmes" value={`${d.degrees.length} / ${d.programs.length}`} hint={`${d.disciplines.length} disciplines`} />
         <Stat label="Notes & papers" value={`${d.studyNotes.length} / ${d.examPapers.length}`} hint={`${unreviewedNotes} notes awaiting review`} />
         <Stat label="Scholarships & exams" value={`${d.scholarships.length} / ${d.exams.length}`} hint={`${d.shortCourses.length} short courses`} />
-        <Stat label="Live jobs" value={liveJobs} hint={`${pendingJobs} pending · ${featured} featured orgs`} />
+        <Stat label="Live jobs" value={liveJobs} hint={`${previewJobs} preview · ${pendingJobs} pending · ${featured} featured orgs`} />
         <Stat label="Active campaigns" value={a.active} hint={`${a.pendingApproval} approval · ${a.pendingPayment} payment`} />
         <Stat label="Available ad slots" value={`${rep.availableSlots} / ${rep.totalSlots}`} hint={`${rep.activeReservations} active reservation(s)`} />
         <Stat label="Confirmed revenue" value={fmtNpr(a.revenue)} hint={`Outstanding: ${fmtNpr(a.pendingRevenue)}`} />
@@ -127,6 +130,7 @@ export function Dashboard() {
 /* Locations                                                            */
 /* ------------------------------------------------------------------ */
 export function LocationsAdmin() {
+  const version = useAdminSync();
   const d = loadData();
   const [district, setDistrict] = useState("");
   const [name, setName] = useState("");
@@ -138,7 +142,8 @@ export function LocationsAdmin() {
     const m = new Map<string, number>();
     for (const l of listListings()) if (l.district) m.set(l.district, (m.get(l.district) ?? 0) + 1);
     return m;
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   return (
     <>
@@ -186,7 +191,7 @@ export function LocationsAdmin() {
                   <td className="px-2 py-2.5 font-medium">{l.name}</td>
                   <td className="px-2 py-2.5 text-[#424245]">{l.type}</td>
                   <td className="px-2 py-2.5 text-[#424245]">{l.district}</td>
-                  <td className="px-2 py-2.5 text-right"><button type="button" className="font-medium text-[#9b1c1c] hover:underline" onClick={() => { removeLocality(l.district, l.name); setMsg({ kind: "success", text: "Locality removed." }); }}>Remove</button></td>
+                  <td className="px-2 py-2.5 text-right"><button type="button" className="font-medium text-[#9b1c1c] hover:underline" onClick={() => { const r = removeLocality(l.district, l.name); setMsg(r.ok ? { kind: "success", text: "Locality removed." } : { kind: "error", text: r.error ?? "Could not remove." }); }}>Remove</button></td>
                 </tr>
               ))}
             </Table>
@@ -213,11 +218,11 @@ export function CategoriesAdmin() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Organization categories">
           <TextArea label="One per line" value={org} onChange={(e) => setOrg(e.target.value)} />
-          <div className="mt-4"><Button onClick={() => { setCategories("org", org.split("\n")); setMsg("Organization categories saved."); }}>Save</Button></div>
+          <div className="mt-4"><Button onClick={() => { const r = setCategories("org", org.split("\n")); setMsg(r.ok ? "Organization categories saved." : (r.error ?? "Could not save.")); }}>Save</Button></div>
         </Card>
         <Card title="Job categories">
           <TextArea label="One per line" value={job} onChange={(e) => setJob(e.target.value)} />
-          <div className="mt-4"><Button onClick={() => { setCategories("job", job.split("\n")); setMsg("Job categories saved."); }}>Save</Button></div>
+          <div className="mt-4"><Button onClick={() => { const r = setCategories("job", job.split("\n")); setMsg(r.ok ? "Job categories saved." : (r.error ?? "Could not save.")); }}>Save</Button></div>
         </Card>
         <Card title="Advertiser categories" className="lg:col-span-2">
           <p className="mb-3 text-[12.5px] text-[#86868b]">Used when creating advertisers. Shown for reference; edit in the source list when developing.</p>
@@ -266,7 +271,7 @@ export function EnquiriesAdmin() {
         </Card>
         <Card title="Enquiry">
           {!sel ? <p className="text-[13.5px] text-[#6e7178]">Select an enquiry to read it.</p> : (
-            <EnquiryDetail key={sel.id} enquiry={sel} onSaved={refresh} />
+            <EnquiryDetail key={sel.id} enquiry={sel} onSaved={refresh} onDeleted={() => { setOpen(null); refresh(); }} />
           )}
         </Card>
       </div>
@@ -274,10 +279,10 @@ export function EnquiriesAdmin() {
   );
 }
 
-function EnquiryDetail({ enquiry, onSaved }: { enquiry: Enquiry; onSaved: () => void }) {
+function EnquiryDetail({ enquiry, onSaved, onDeleted }: { enquiry: Enquiry; onSaved: () => void; onDeleted: () => void }) {
   const [status, setStatus] = useState<Enquiry["status"]>(enquiry.status);
   const [note, setNote] = useState(enquiry.adminNote);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   return (
     <div className="space-y-4 text-[13.5px]">
       <p><span className="text-[#6e7178]">From:</span> {enquiry.name} · {enquiry.email}{enquiry.phone ? ` · ${enquiry.phone}` : ""}</p>
@@ -286,10 +291,20 @@ function EnquiryDetail({ enquiry, onSaved }: { enquiry: Enquiry; onSaved: () => 
       <p className="whitespace-pre-line rounded-[12px] bg-[#fbfbfa] p-3 leading-relaxed">{enquiry.message}</p>
       <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value as Enquiry["status"])} options={[{ value: "new", label: "New" }, { value: "in_progress", label: "In progress" }, { value: "resolved", label: "Resolved" }, { value: "archived", label: "Archived" }]} />
       <TextArea label="Internal note" value={note} onChange={(e) => setNote(e.target.value)} />
-      {msg && <Notice kind="success">{msg}</Notice>}
-      <div className="flex gap-3">
-        <Button onClick={() => { updateEnquiry(enquiry.id, { status, adminNote: note.trim() }); setMsg("Saved."); onSaved(); }}>Save</Button>
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={() => {
+          const r = updateEnquiry(enquiry.id, { status, adminNote: note.trim() });
+          setMsg(r.ok ? { kind: "success", text: "Saved." } : { kind: "error", text: r.error ?? "Could not save." });
+          if (r.ok) onSaved();
+        }}>Save</Button>
         <a href={`mailto:${enquiry.email}`} className="btn btn-secondary">Reply by email</a>
+        <Button variant="danger" onClick={() => {
+          if (!window.confirm("Permanently delete this enquiry? Use this for privacy-deletion requests or data retention cleanup.")) return;
+          const r = deleteEnquiry(enquiry.id);
+          if (r.ok) onDeleted();
+          else setMsg({ kind: "error", text: r.error ?? "Could not delete." });
+        }}>Delete</Button>
       </div>
     </div>
   );
@@ -334,6 +349,9 @@ export function SettingsAdmin() {
     contact_email: d.settings.contact_email ?? "",
     contact_phone: d.settings.contact_phone ?? "",
     contact_address: d.settings.contact_address ?? "",
+    social_facebook: d.settings.social_facebook ?? "",
+    social_instagram: d.settings.social_instagram ?? "",
+    social_linkedin: d.settings.social_linkedin ?? "",
   });
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [cur, setCur] = useState("");
@@ -351,8 +369,14 @@ export function SettingsAdmin() {
   const saveSite = () => {
     const clean = Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, v.trim()]));
     if (clean.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.contact_email)) { setMsg({ kind: "error", text: "Contact email is not valid." }); return; }
-    setSettings(clean);
-    setMsg({ kind: "success", text: "Website settings saved and published." });
+    for (const key of ["social_facebook", "social_instagram", "social_linkedin"] as const) {
+      if (clean[key] && !/^https:\/\//i.test(clean[key])) {
+        setMsg({ kind: "error", text: "Social profile links must start with https://." });
+        return;
+      }
+    }
+    const r = setSettings(clean);
+    setMsg(r.ok ? { kind: "success", text: "Website settings saved and published." } : { kind: "error", text: r.error ?? "Could not save settings." });
   };
 
   return (
@@ -367,6 +391,9 @@ export function SettingsAdmin() {
             <TextInput label="Contact email" type="email" value={vals.contact_email} onChange={(e) => setVals({ ...vals, contact_email: e.target.value })} />
             <TextInput label="Contact phone" value={vals.contact_phone} onChange={(e) => setVals({ ...vals, contact_phone: e.target.value })} />
             <TextInput label="Office address" value={vals.contact_address} onChange={(e) => setVals({ ...vals, contact_address: e.target.value })} />
+            <TextInput label="Facebook URL" hint="optional, https://" value={vals.social_facebook} onChange={(e) => setVals({ ...vals, social_facebook: e.target.value })} />
+            <TextInput label="Instagram URL" hint="optional, https://" value={vals.social_instagram} onChange={(e) => setVals({ ...vals, social_instagram: e.target.value })} />
+            <TextInput label="LinkedIn URL" hint="optional, https://" value={vals.social_linkedin} onChange={(e) => setVals({ ...vals, social_linkedin: e.target.value })} />
             <div><Button onClick={saveSite}>Save website settings</Button></div>
           </div>
         </Card>
@@ -395,17 +422,32 @@ export function SettingsAdmin() {
             <Button
               variant="secondary"
               onClick={() => {
-                const blob = new Blob([exportAdminBackup()], { type: "application/json" });
+                const blob = new Blob([exportAdminBackup({ includePersonalData: false })], { type: "application/json" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = `saras-backup-${todayStr()}.json`;
+                a.download = `saras-catalogue-${todayStr()}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setMsg({ kind: "success", text: "JSON backup downloaded (password hashes excluded)." });
+                setMsg({ kind: "success", text: "Catalogue backup downloaded (credentials, enquiries and payment proofs excluded)." });
               }}
             >
-              Export JSON backup
+              Export catalogue (no PII)
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                const blob = new Blob([exportAdminBackup({ includePersonalData: true })], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `saras-full-backup-${todayStr()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setMsg({ kind: "success", text: "Full JSON backup downloaded (password hashes excluded; contains enquiries/payment records — keep private)." });
+              }}
+            >
+              Export full backup
             </Button>
           </div>
           <p className="mt-4 text-[12.5px] leading-relaxed text-[#86868b]">
