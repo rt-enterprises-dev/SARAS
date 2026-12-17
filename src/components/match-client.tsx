@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 // 4-step serene college & course matchmaker backed by /api/match (PostgreSQL).
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { InstitutionCardCover } from "@/components/institution-logo";
@@ -52,7 +52,7 @@ const TYPES = [
 ];
 
 const PRIORITIES = [
-  { id: "ranked", title: "Top ranked & selective", caption: "Prioritise colleges appearing in top degree rankings." },
+  { id: "ranked", title: "Verified & documented profiles", caption: "Prioritise colleges with audited scores or the most complete profile details." },
   { id: "verified", title: "Well-documented profiles", caption: "Colleges whose profiles list the most information." },
   { id: "programs", title: "Widest course variety", caption: "Campuses offering multiple degrees under one roof." },
   { id: "scholarship", title: "Scholarship opportunities", caption: "Colleges that actively document fee waivers & aid." },

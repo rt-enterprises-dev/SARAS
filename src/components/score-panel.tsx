@@ -2,7 +2,7 @@
 // Server component: renders the overall verified score, each criterion with
 // verified / pending status, evidence notes and source references, plus the
 // published methodology. No scores are invented: pending criteria show no value.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import type { ScoreView } from "@/lib/scoring";
 import { SCORE_METHODOLOGY, SCORE_CRITERIA, scoreBand } from "@/lib/scoring";
 import { formatDate } from "@/lib/site";

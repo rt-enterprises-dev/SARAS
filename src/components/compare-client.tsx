@@ -1,8 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 // Side-by-side college comparison matrix (up to 3 institutions).
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/shims/next-link";
+import { useRouter } from "@/shims/next-navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InstitutionCardCover, InstitutionLogo } from "@/components/institution-logo";
@@ -355,18 +355,18 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
             </thead>
             <tbody className="divide-y divide-black/[0.06] align-top">
               <tr>
-                <td className="px-5 py-4 text-[13px] text-[#86868b]">SARAS score</td>
+                <td className="px-5 py-4 text-[13px] text-[#86868b]">Score / profile completeness</td>
                 {items.map((c) => (
                   <td key={c.slug} className="px-5 py-4 tabular-nums">
                     {c.verifiedScore !== null && c.verifiedCriteriaCount > 0 ? (
                       <span>
                         <strong className="text-[16px] font-semibold text-[#1d1d1f]">{c.verifiedScore}</strong>
-                        <span className="text-[#86868b]"> / 100 · {c.verifiedCriteriaCount}/7 verified</span>
+                        <span className="text-[#86868b]"> / 100 · Verified ({c.verifiedCriteriaCount}/7 criteria)</span>
                       </span>
                     ) : (
                       <span>
                         <strong className="text-[16px] font-semibold text-[#1d1d1f]">{c.profileScore}</strong>
-                        <span className="text-[#86868b]"> / 100 · Profile data</span>
+                        <span className="text-[#86868b]"> / 100 · Profile score (not an academic ranking)</span>
                       </span>
                     )}
                   </td>

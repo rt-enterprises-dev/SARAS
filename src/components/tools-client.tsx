@@ -4,7 +4,7 @@
 //  2. Tuition, Scholarship & Cost-of-Attendance (COA) Estimator in NPR
 //  3. Pomodoro Focus Timer with calm circular progress ring
 //  4. Live Exam & Scholarship Deadlines from PostgreSQL
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { EASE } from "@/components/motion";
@@ -34,14 +34,14 @@ const NEB_GRADES = [
 ];
 
 const ELIGIBILITY = [
-  { name: "MBBS / BDS (MEC CEE)", minGpa: 2.4, note: "50% aggregate in PCB (+2 Science)", href: "/search?q=MBBS" },
-  { name: "BE / B.Arch (IOE TU)", minGpa: 2.0, note: "C or above in Physics, Chemistry & Math", href: "/search?q=Engineering" },
-  { name: "BSc CSIT (TU IOST)", minGpa: 2.0, note: "C in all +2 Science subjects", href: "/degree/bachelor-of-science-in-computer-science-and-information-technology-zygcoa" },
-  { name: "BIT (TU / Purbanchal)", minGpa: 2.0, note: "Math or Computer (100 marks) in +2", href: "/degree/bachelor-of-information-technology-6ghymx" },
-  { name: "BBA / BBM (CMAT)", minGpa: 1.8, note: "Minimum D+ per subject across any stream", href: "/degree/bachelor-of-business-administration-a7cz86" },
-  { name: "BCA (TU FoHSS)", minGpa: 2.0, note: "D+ in each subject, any stream", href: "/degree/bachelor-of-computer-applications-b3c09x" },
-  { name: "BHM (Hotel Management)", minGpa: 1.8, note: "Any +2 stream + entrance interview", href: "/degree/bachelors-of-hotel-management-5qms2y" },
-  { name: "Foreign UK / Malaysian IT", minGpa: 2.2, note: "Typically 55%+ & English proficiency", href: "/degree/bachelor-of-science-in-information-technology-mdc17w" },
+  { name: "MBBS / BDS (MEC CEE)", minGpa: 2.4, note: "Confirm current MEC notice for PCB and aggregate rules", href: "/search?q=MBBS" },
+  { name: "BE / B.Arch (IOE TU)", minGpa: 2.0, note: "Confirm current IOE notice for PCM subject requirements", href: "/search?q=Engineering" },
+  { name: "BSc CSIT (TU IOST)", minGpa: 2.0, note: "Confirm current IOST notice for +2 Science requirements", href: "/degree/bachelor-of-science-in-computer-science-and-information-technology" },
+  { name: "BIT (TU / Purbanchal)", minGpa: 2.0, note: "Confirm current notice for Math/Computer requirement", href: "/degree/bachelor-of-information-technology" },
+  { name: "BBA / BBM (CMAT)", minGpa: 1.8, note: "Confirm current CMAT notice across streams", href: "/degree/bachelor-of-business-administration" },
+  { name: "BCA (TU FoHSS)", minGpa: 2.0, note: "Confirm current FoHSS admission notice", href: "/degree/bachelor-of-computer-applications" },
+  { name: "BHM (Hotel Management)", minGpa: 1.8, note: "Confirm current entrance/interview requirements", href: "/degree/bachelors-of-hotel-management" },
+  { name: "Foreign-affiliated IT degrees", minGpa: 2.2, note: "Confirm directly with the partner college & university", href: "/search?q=Information%20Technology" },
 ];
 
 const TIMER_MODES = [

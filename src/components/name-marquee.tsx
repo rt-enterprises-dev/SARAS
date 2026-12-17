@@ -3,7 +3,7 @@
 // when no licensed logo is on file) and its name, linking to the profile.
 // Rows drift in opposite directions; they pause on hover and render as a static
 // wrap when reduced motion is requested.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { useReducedMotion } from "motion/react";
 import { InstitutionLogo } from "@/components/institution-logo";
 

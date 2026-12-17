@@ -1,7 +1,7 @@
 "use client";
 // Compact sort selector for directory listings. Keeps `sort` in the query string
 // so every sorted view is shareable and crawlable.
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 
 export type SortOption = { value: string; label: string };
 

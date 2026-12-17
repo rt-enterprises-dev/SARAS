@@ -4,7 +4,7 @@
 // Lets visitors instantly step into Schools (+2), Bachelor's, Master's,
 // Study Abroad, or Student Jobs & Internships with real PostgreSQL records
 // paired against bespoke editorial campus photography.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { EASE } from "@/components/motion";

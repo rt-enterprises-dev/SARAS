@@ -1,0 +1,177 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+export class NotFoundError extends Error {
+  constructor() {
+    super("NEXT_HTTP_ERROR_FALLBACK;404");
+    this.name = "NotFoundError";
+  }
+}
+
+export class RedirectError extends Error {
+  readonly url: string;
+  constructor(url: string) {
+    super(`NEXT_REDIRECT;${url}`);
+    this.name = "RedirectError";
+    this.url = url;
+  }
+}
+
+export function notFound(): never {
+  throw new NotFoundError();
+}
+
+export function redirect(url: string): never {
+  throw new RedirectError(url);
+}
+
+export type NavigateOptions = { scroll?: boolean };
+
+export type AppRouter = {
+  push: (href: string, opts?: NavigateOptions) => void;
+  replace: (href: string, opts?: NavigateOptions) => void;
+  back: () => void;
+  forward: () => void;
+  refresh: () => void;
+  prefetch: (href: string) => void;
+};
+
+type RouteLocation = {
+  pathname: string;
+  search: string;
+};
+
+function parseHref(raw: string): RouteLocation & { hash: string } {
+  try {
+    const u = new URL(raw, "https://saras.local");
+    const pathname = u.pathname.replace(/\/+$/, "") || "/";
+    return { pathname, search: u.search, hash: u.hash };
+  } catch {
+    return { pathname: "/", search: "", hash: "" };
+  }
+}
+
+function readInitialLocation(): RouteLocation {
+  if (typeof window === "undefined") return { pathname: "/", search: "" };
+  const h = window.location.hash;
+  if (h.startsWith("#/")) {
+    const parsed = parseHref(h.slice(1));
+    return { pathname: parsed.pathname, search: parsed.search };
+  }
+  return { pathname: "/", search: "" };
+}
+
+type RouterContextValue = {
+  pathname: string;
+  search: string;
+  searchParams: URLSearchParams;
+  router: AppRouter;
+  version: number;
+};
+
+const RouterContext = createContext<RouterContextValue | null>(null);
+
+export function RouterProvider({ children }: { children: ReactNode }) {
+  const [loc, setLoc] = useState<RouteLocation>(() => readInitialLocation());
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const h = window.location.hash;
+      if (h.startsWith("#/")) {
+        const parsed = parseHref(h.slice(1));
+        setLoc((prev) =>
+          prev.pathname === parsed.pathname && prev.search === parsed.search
+            ? prev
+            : { pathname: parsed.pathname, search: parsed.search },
+        );
+      } else if (!h) {
+        setLoc((prev) => (prev.pathname === "/" && prev.search === "" ? prev : { pathname: "/", search: "" }));
+      }
+    };
+    const onPopState = () => {
+      const next = readInitialLocation();
+      setLoc((prev) =>
+        prev.pathname === next.pathname && prev.search === next.search ? prev : next,
+      );
+    };
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, []);
+
+  const navigate = useCallback((href: string, mode: "push" | "replace", opts?: NavigateOptions) => {
+    if (href.startsWith("#") && !href.startsWith("#/")) {
+      const id = decodeURIComponent(href.slice(1));
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    const parsed = parseHref(href);
+    const targetHash = `#${parsed.pathname}${parsed.search}`;
+    try {
+      if (mode === "replace") {
+        window.history.replaceState(null, "", targetHash);
+      } else if (window.location.hash !== targetHash) {
+        window.history.pushState(null, "", targetHash);
+      }
+    } catch {
+      try {
+        window.location.hash = targetHash;
+      } catch {
+        /* ignore in restricted contexts */
+      }
+    }
+    setLoc({ pathname: parsed.pathname, search: parsed.search });
+    if (parsed.hash) {
+      const id = decodeURIComponent(parsed.hash.slice(1));
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
+    } else if (opts?.scroll !== false) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, []);
+
+  const router = useMemo<AppRouter>(
+    () => ({
+      push: (href, opts) => navigate(href, "push", opts),
+      replace: (href, opts) => navigate(href, "replace", opts),
+      back: () => window.history.back(),
+      forward: () => window.history.forward(),
+      refresh: () => setVersion((v) => v + 1),
+      prefetch: () => {},
+    }),
+    [navigate],
+  );
+
+  const searchParams = useMemo(() => new URLSearchParams(loc.search), [loc.search]);
+
+  const value = useMemo<RouterContextValue>(
+    () => ({ pathname: loc.pathname, search: loc.search, searchParams, router, version }),
+    [loc.pathname, loc.search, searchParams, router, version],
+  );
+
+  return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
+}
+
+function useRouterCtx() {
+  const ctx = useContext(RouterContext);
+  if (!ctx) throw new Error("Router hooks must be used inside RouterProvider");
+  return ctx;
+}
+
+export function usePathname(): string {
+  return useRouterCtx().pathname;
+}
+
+export function useSearchParams(): URLSearchParams {
+  return useRouterCtx().searchParams;
+}
+
+export function useRouter(): AppRouter {
+  return useRouterCtx().router;
+}
+
+export function useRouteVersion(): number {
+  return useRouterCtx().version;
+}

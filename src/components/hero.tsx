@@ -3,7 +3,7 @@
 // Full-bleed architectural photographic hero with quiet Apple-style minimalism.
 // All copy, CTAs, background photography and visibility flags are CMS-editable
 // via the `landing_sections` ("hero") record in PostgreSQL.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 import { HeroSearch } from "@/components/client";

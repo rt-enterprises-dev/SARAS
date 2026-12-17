@@ -1,5 +1,5 @@
 // Small server-safe UI helpers shared by the Phase 5 pages.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 
 export function Breadcrumbs({ items }: { items: { href?: string; label: string }[] }) {
   return (

@@ -1,8 +1,8 @@
 "use client";
 // Apple-inspired interactive shell: translucent nav, quiet command search,
 // pill hero search, hairline filter bar, and understated forms.
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "@/shims/next-link";
+import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { AnimatePresence, motion, useScroll } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SarasLockup } from "@/components/saras-logo";
@@ -692,6 +692,13 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
           phone: fd.get("phone"),
           subject: fd.get("subject") || subject || "General enquiry",
           message: fd.get("message"),
+          website_hp: fd.get("website_hp"),
+          consent: fd.get("consent") === "on",
+          kind: /correction|removal/i.test(String(fd.get("subject") || subject || ""))
+            ? "correction"
+            : /complaint/i.test(String(fd.get("subject") || subject || ""))
+              ? "complaint"
+              : "general",
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -717,7 +724,17 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
         <input name="phone" placeholder="Phone number" className={input} />
         <input name="subject" defaultValue={subject ?? ""} placeholder="Subject" className={input} />
       </div>
+      <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       <textarea name="message" required rows={4} placeholder="How can we help?" className={`${input} mt-2.5 h-auto py-3`} />
+      <label className="mt-3 flex items-start gap-2.5 text-[12.5px] leading-relaxed text-[#6e7178]">
+        <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-[#1f3a93]" />
+        <span>
+          I agree to the{" "}
+          <Link href="/privacy-policy" className="font-medium text-[#1f3a93] hover:underline">Privacy Policy</Link>{" "}
+          and{" "}
+          <Link href="/disclaimer" className="font-medium text-[#1f3a93] hover:underline">Disclaimer</Link>. Enquiries are kept private and are not published publicly. Please do not include sensitive identity documents.
+        </span>
+      </label>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button type="submit" disabled={status === "sending"} className="btn btn-primary disabled:opacity-60">
           {status === "sending" ? "Sending…" : "Send message"}
@@ -750,7 +767,7 @@ export function FooterNewsletter() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Newsletter subscriber", email, subject: "Newsletter signup", message: "Please add me to the SARAS weekly education digest." }),
+        body: JSON.stringify({ name: "Newsletter subscriber", email, subject: "Newsletter signup", message: "Please add me to the SARAS weekly education digest.", consent: true, kind: "newsletter" }),
       });
       if (!res.ok) throw new Error();
       setStatus("ok");
@@ -776,6 +793,9 @@ export function FooterNewsletter() {
           {status === "sending" ? "…" : status === "ok" ? "Done" : "Join"}
         </button>
       </div>
+      <p className="mt-1.5 text-[10.5px] leading-snug text-[#86868b]">
+        By joining you agree to our <Link href="/privacy-policy" className="underline">Privacy Policy</Link>.
+      </p>
       {status === "error" && <p className="mt-1.5 text-[11px] text-[#c0392b]">Couldn&apos;t subscribe. Try again.</p>}
     </form>
   );

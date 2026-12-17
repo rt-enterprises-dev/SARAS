@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 // Personal saved colleges & admission application tracker (My Shortlist).
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import { useEffect, useState } from "react";
 import { InstitutionLogo } from "@/components/institution-logo";
 import { APPLICATION_STATUSES, useStudent, type ApplicationStatus } from "@/components/student-context";

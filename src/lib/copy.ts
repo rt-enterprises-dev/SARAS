@@ -206,7 +206,26 @@ export function saraScore(input: {
 }
 
 export const SCORE_METHOD =
-  "Ordered by verified SARAS institutional score where audited, otherwise by profile completeness (out of 100): degrees listed (30), affiliation (15), fee details (15), facilities (15), location (15) and contact (10). Not an official government ranking.";
+  "Suggested using transparent, explainable criteria: verified 7-criterion institutional score where audited, otherwise profile completeness out of 100 (course availability 30, affiliation 15, fee details 15, published facilities 15, location 15, contact/support 10). Not a paid or official ranking; sponsorship never changes scores or suggestions.";
+
+export function publicVerificationLabel(status: string | null | undefined, isVerified?: boolean): string {
+  switch (status) {
+    case "verified":
+      return "Verified";
+    case "pending":
+      return "Pending review";
+    case "rejected":
+      return "Rejected";
+    case "sample":
+      return "Sample / demonstration";
+    case "suspended":
+      return "Suspended";
+    case "partially_verified":
+      return "Partially verified";
+    default:
+      return isVerified ? "Verified" : "Unverified";
+  }
+}
 
 export function emailAddress(): string {
   return SITE.email;

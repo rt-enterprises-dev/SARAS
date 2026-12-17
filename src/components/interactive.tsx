@@ -1,8 +1,8 @@
 "use client";
 // Apple-inspired interaction layer: segmented tabs, quiet accordion, clean
 // leaderboard, photo lightbox, drag rail, news ticker and view toggle.
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "@/shims/next-link";
+import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { imageSrc, sanitizeHtml } from "@/lib/site";

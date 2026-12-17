@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 // Apple-inspired UI kit: quiet cards, hairline rules, restrained pills, system type.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import type { ReactNode } from "react";
 import { FooterNewsletter } from "@/components/client";
 import { Reveal } from "@/components/motion";
@@ -577,15 +577,30 @@ export function Footer({ config }: { config: Record<string, string> }) {
 
         <div className="mt-10 flex flex-col gap-3 border-t border-black/[0.07] pt-5 text-[12px] text-[#6e7178] md:flex-row md:items-center md:justify-between">
           <p>Copyright © {year} SARAS. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Link href="/brand" className="hover:text-[#16181d] hover:underline">
-              Brand &amp; Logo
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href="/terms-and-conditions" className="hover:text-[#16181d] hover:underline">
+              Terms
+            </Link>
+            <Link href="/privacy-policy" className="hover:text-[#16181d] hover:underline">
+              Privacy Policy
             </Link>
             <Link href="/disclaimer" className="hover:text-[#16181d] hover:underline">
               Disclaimer
             </Link>
-            <Link href="/privacy-policy" className="hover:text-[#16181d] hover:underline">
-              Privacy Policy
+            <Link href="/advertising-policy" className="hover:text-[#16181d] hover:underline">
+              Advertising Policy
+            </Link>
+            <Link href="/sponsored-content-disclosure" className="hover:text-[#16181d] hover:underline">
+              Sponsored Disclosure
+            </Link>
+            <Link href="/listing-and-verification-policy" className="hover:text-[#16181d] hover:underline">
+              Verification Policy
+            </Link>
+            <Link href="/content-correction-and-removal-policy" className="hover:text-[#16181d] hover:underline">
+              Corrections
+            </Link>
+            <Link href="/contact-and-complaints-policy" className="hover:text-[#16181d] hover:underline">
+              Complaints
             </Link>
             <Link href="/faqs" className="hover:text-[#16181d] hover:underline">
               FAQs

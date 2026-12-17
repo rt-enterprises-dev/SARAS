@@ -7,7 +7,7 @@
 //  • Scroll-linked depth (parallax + scale) instead of decoration.
 //  • Fully disabled under prefers-reduced-motion, and never hides content from
 //    crawlers or no-JS clients.
-import Link from "next/link";
+import Link from "@/shims/next-link";
 import {
   AnimatePresence,
   motion,

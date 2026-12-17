@@ -1,7 +1,7 @@
-// "Top Colleges by Course" — centered top heading with a responsive 3-row grid
+// "Suggested Colleges by Course" — centered top heading with a responsive 3-row grid
 // (6 course panels: 2 columns × 3 rows on tablet/desktop, 1 column on mobile),
-// each listing the top colleges for that course with crisp logos and SARAS scores.
-import Link from "next/link";
+// grouping colleges by degree using transparent, explainable profile criteria (never a paid ranking).
+import Link from "@/shims/next-link";
 import { InstitutionLogo } from "@/components/institution-logo";
 import { Reveal } from "@/components/motion";
 import { placeLabel, SCORE_METHOD } from "@/lib/copy";
@@ -9,11 +9,11 @@ import type { CourseGroup } from "@/lib/queries";
 
 export function CourseRanking({
   groups,
-  eyebrow = "Featured programmes",
-  title = "Top Colleges by Course",
-  subtitle = "Explore leading colleges grouped by degree. Each listing shows location, university affiliation and a transparent SARAS score.",
-  primaryCtaLabel = "See all top colleges",
-  primaryCtaHref = "/top-colleges",
+  eyebrow = "Course-based discovery",
+  title = "Suggested Colleges by Course",
+  subtitle = "Explore colleges grouped by degree using transparent, explainable criteria — course availability, location, verification status and documented profile details. Not a paid ranking.",
+  primaryCtaLabel = "See all suggested colleges",
+  primaryCtaHref = "/suggested-colleges",
   secondaryCtaLabel = "Compare side by side",
   secondaryCtaHref = "/compare",
   methodologyNote = SCORE_METHOD,
@@ -81,7 +81,7 @@ export function CourseRanking({
                       </span>
                     </div>
                     <h3 className="font-display mt-1.5 line-clamp-1 text-[16px] font-semibold tracking-[-0.015em] text-white md:text-[17px]">
-                      {group.title}
+                      {group.shortName ? `Suggested Colleges for ${group.shortName}` : group.title}
                     </h3>
                   </div>
                   <Link
@@ -92,16 +92,16 @@ export function CourseRanking({
                   </Link>
                 </div>
 
-                {/* Top colleges list for this course */}
-                <ol className="flex-1 divide-y divide-white/[0.06] px-2.5 py-2 md:px-3">
-                  {group.colleges.map((college, ci) => (
+                {/* Suggested colleges list for this course (non-ordinal — not a 1/2/3 ranking) */}
+                <ul className="flex-1 divide-y divide-white/[0.06] px-2.5 py-2 md:px-3">
+                  {group.colleges.map((college) => (
                     <li key={college.id}>
                       <Link
                         href={college.href}
                         className="group flex items-center gap-3.5 rounded-[14px] px-3 py-3 transition-colors hover:bg-white/[0.06]"
                       >
-                        <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-white/35 transition-colors group-hover:text-[#e6c47e]">
-                          {String(ci + 1).padStart(2, "0")}
+                        <span aria-hidden className="w-3 shrink-0 text-center text-[12px] text-white/35 transition-colors group-hover:text-[#e6c47e]">
+                          •
                         </span>
                         <InstitutionLogo
                           name={college.name}
@@ -130,13 +130,13 @@ export function CourseRanking({
                               college.isScoreVerified ? "text-[#7fd4a4]" : "text-white/40"
                             }`}
                           >
-                            {college.isScoreVerified ? "Verified" : "Profile"}
+                            {college.isScoreVerified ? "Verified score" : "Profile score"}
                           </p>
                         </div>
                       </Link>
                     </li>
                   ))}
-                </ol>
+                </ul>
               </article>
             </Reveal>
           ))}

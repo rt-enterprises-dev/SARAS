@@ -1,6 +1,7 @@
 "use client";
 // Student jobs, internships, part-time & fellowship board with live search,
 // role-type / work-mode filtering, browser-saved jobs, and a clean Quick Apply sheet.
+import Link from "@/shims/next-link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { EASE } from "@/components/motion";
@@ -114,6 +115,10 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
           ]
             .filter(Boolean)
             .join("\n\n"),
+          organizationName: active.organization ?? undefined,
+          kind: "job",
+          website_hp: fd.get("website_hp"),
+          consent: fd.get("consent") === "on",
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -362,7 +367,11 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
 
               <div className="border-t border-black/[0.07] pt-5">
                 <h3 className="text-[16px] font-semibold text-[#16181d]">Quick apply</h3>
-                {applyStatus === "ok" ? (
+                {active.slug.startsWith("preview-") || /sample listing/i.test(active.organization ?? "") ? (
+                  <p className="mt-3 rounded-[14px] border border-[#b88c3e]/30 bg-[#fdf8ee] px-4 py-3 text-[13px] leading-relaxed text-[#6d5423]">
+                    This is a sample/preview listing shown to illustrate the SARAS format. It is not a live vacancy and is not accepting applications.
+                  </p>
+                ) : applyStatus === "ok" ? (
                   <div className="mt-4 rounded-[14px] bg-[#1a7a45]/[0.07] px-5 py-6 text-center">
                     <p className="text-[15px] font-semibold text-[#135c33]">Application sent</p>
                     <p className="mt-1 text-[13px] text-[#424245]">
@@ -383,7 +392,16 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                       <input name="college" placeholder="College & program (e.g. CSIT, 7th sem)" className={input} />
                     </div>
                     <input name="portfolio" placeholder="LinkedIn, GitHub or CV link (optional)" className={input} />
+                    <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                     <textarea name="message" required rows={3} placeholder="A few concise sentences on why this role fits you…" className={input} />
+                    <label className="flex items-start gap-2 text-[12px] leading-relaxed text-[#6e7178]">
+                      <input type="checkbox" name="consent" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#1f3a93]" />
+                      <span>
+                        I agree to the{" "}
+                        <Link href="/privacy-policy" onClick={() => setActive(null)} className="font-medium text-[#1f3a93] hover:underline">Privacy Policy</Link>{" "}
+                        and understand SARAS is a discovery platform, not the employer.
+                      </span>
+                    </label>
                     {applyError && <p className="text-[13px] text-[#c92a2a]">{applyError}</p>}
                     <div className="flex justify-end gap-2 pt-1">
                       <button type="button" onClick={() => setActive(null)} className="btn btn-secondary">

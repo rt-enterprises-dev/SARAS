@@ -38,7 +38,7 @@ export const NAV_MORE = [
   { href: "/notes", label: "Study Notes" },
   { href: "/past-papers", label: "Past Papers" },
   { href: "/early-childhood", label: "Early Childhood" },
-  { href: "/top-colleges", label: "Top Colleges" },
+  { href: "/suggested-colleges", label: "Suggested Colleges" },
   { href: "/programs", label: "Programs" },
   { href: "/consultancy", label: "Study Abroad" },
   { href: "/short-term-courses", label: "Skill Courses" },
@@ -99,30 +99,34 @@ export type ListPageMeta = {
   keywords?: string[];
 };
 
+const SUGGESTED_COLLEGES_META: ListPageMeta = {
+  title: "Suggested Colleges by Course in Nepal — Discovery & Comparison",
+  description:
+    "Explore suggested colleges in Nepal ordered by transparent criteria: course availability, location, verification status, published facilities and profile completeness. Not a paid ranking.",
+  h1: "Suggested colleges by course",
+  eyebrow: "Course-based discovery",
+  intro:
+    "Ordered by verified evidence where audited, otherwise by profile completeness (degrees listed, affiliation, location, fees, facilities and contact details). Not an official or paid ranking.",
+  banner: "/images/edu-campus-life.jpg",
+  bannerAlt: "Nepali college students studying together on sunlit campus steps",
+  keywords: ["suggested colleges in nepal", "colleges by course nepal", "compare colleges kathmandu"],
+};
+
 export const LIST_PAGES: Record<string, ListPageMeta> = {
   colleges: {
-    title: "Best Colleges in Nepal 2026 — Fees, Courses & Rankings",
+    title: "Colleges in Nepal — Courses, Affiliations & Directory",
     description:
-      "Compare 140+ colleges in Nepal by course, district, university affiliation, fees and objective institutional scores. Filter BSc CSIT, BIT, BBA, MBA and nursing colleges.",
+      "Compare colleges in Nepal by course, province, district, university affiliation, ownership and verification status. Filter BSc CSIT, BIT, BBA, BBS, BHM and more.",
     h1: "Colleges in Nepal",
     eyebrow: "College directory",
     intro:
-      "Filter colleges by degree, district, affiliation and institute type, then compare fees, facilities and contact details side by side.",
+      "Filter colleges by degree, province, district, affiliation and ownership, then compare profile details and contact information side by side.",
     banner: "/images/hero-campus.jpg",
     bannerAlt: "Modern university campus library and courtyard at sunrise in Nepal",
-    keywords: ["colleges in nepal", "best college in kathmandu", "BSc CSIT colleges", "BBA colleges in nepal", "college fees"],
+    keywords: ["colleges in nepal", "college directory nepal", "BSc CSIT colleges", "BBA colleges in nepal", "college fees"],
   },
-  "top-colleges": {
-    title: "Top 10 Colleges in Nepal 2026 — Ranked & Compared",
-    description:
-      "Top colleges in Nepal for each course, shown with the SARAS profile score: degrees offered, affiliation, facilities and contact details.",
-    h1: "Top colleges in Nepal",
-    eyebrow: "Rankings",
-    intro: "The college leading each course on SARAS, shown with its SARAS profile score.",
-    banner: "/images/edu-campus-life.jpg",
-    bannerAlt: "Nepali college students studying together on sunlit campus steps",
-    keywords: ["top colleges in nepal", "best college ranking nepal", "top 10 colleges kathmandu"],
-  },
+  "suggested-colleges": SUGGESTED_COLLEGES_META,
+  "top-colleges": SUGGESTED_COLLEGES_META,
   schools: {
     title: "+2 Schools in Nepal 2026 — Science, Management & A-Levels",
     description:
@@ -318,20 +322,45 @@ export const LEGAL_PAGES: Record<string, { title: string; configKey: string; des
     configKey: "legal_promote_college_school",
     description: "How institutions can partner with SARAS.",
   },
+  "terms-and-conditions": {
+    title: "Terms and Conditions",
+    configKey: "legal_terms_and_conditions",
+    description: "Terms governing use of the SARAS education discovery platform.",
+  },
   "advertising-policy": {
     title: "Advertising Policy",
     configKey: "legal_advertising_policy",
-    description: "Guidelines for advertisements and sponsored content.",
+    description: "Guidelines for advertisements, manual approval, and editorial independence.",
+  },
+  "sponsored-content-disclosure": {
+    title: "Sponsored Content Disclosure",
+    configKey: "legal_sponsored_content_disclosure",
+    description: "How paid placements and sponsored listings are labelled and separated from organic data.",
+  },
+  "listing-and-verification-policy": {
+    title: "Listing and Verification Policy",
+    configKey: "legal_listing_verification_policy",
+    description: "How organizations are listed, reviewed, and labelled across verification statuses.",
+  },
+  "content-correction-and-removal-policy": {
+    title: "Content Correction and Removal Policy",
+    configKey: "legal_content_correction_policy",
+    description: "How to request corrections, updates, or removal of inaccurate or unauthorised content.",
+  },
+  "contact-and-complaints-policy": {
+    title: "Contact and Complaints Policy",
+    configKey: "legal_contact_complaints_policy",
+    description: "How SARAS receives, reviews, and responds to enquiries and complaints.",
   },
   "privacy-policy": {
     title: "Privacy Policy",
     configKey: "legal_privacy_policy",
-    description: "How SARAS collects, uses and protects personal information.",
+    description: "How SARAS collects, uses, retains, and protects personal information.",
   },
   disclaimer: {
     title: "Disclaimer",
     configKey: "legal_disclaimer",
-    description: "Terms and disclaimers for using SARAS.",
+    description: "Important scope notices and disclaimers for using SARAS.",
   },
 };
 
@@ -352,21 +381,21 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
   compare: {
     title: "Compare Colleges in Nepal Side by Side — Fees, Courses & Scores",
     description:
-      "Compare up to three Nepali colleges side by side: fees, degrees offered, university affiliation, facilities, contact details and objective SARAS scores.",
+      "Compare up to three Nepali colleges side by side: fees, degrees offered, university affiliation, facilities, contact details, profile completeness and verified institutional scores.",
     h1: "Compare colleges",
     eyebrow: "Decision tool",
-    intro: "Place up to three colleges next to each other and compare fees, degrees, affiliations, facilities and objective SARAS scores.",
+    intro: "Place up to three colleges next to each other and compare fees, degrees, affiliations, facilities, profile completeness and verified scores.",
     banner: "/images/edu-planning-desk.jpg",
     bannerAlt: "Overhead view of a planning desk with two laptops and a hand-drawn comparison chart",
     keywords: ["compare colleges nepal", "college comparison tool", "college fees comparison"],
   },
   match: {
-    title: "College Match Quiz — Find Your Best College in Nepal",
+    title: "College Match Quiz — Find Suitable Colleges in Nepal",
     description:
-      "Answer four questions about your level, field, location and priorities to get a ranked shortlist of colleges in Nepal matched to you, with match scores.",
+      "Answer four questions about your level, field, location and priorities to surface suggested colleges in Nepal matched to documented profile data.",
     h1: "Find your college match",
     eyebrow: "Guided matchmaker",
-    intro: "Four calm questions, scored against our live directory of schools, colleges, degrees and rankings.",
+    intro: "Four calm questions matched against documented directory data — level, field, location, ownership and profile details.",
     banner: "/images/edu-classroom.jpg",
     bannerAlt: "Bright university library reading gallery overlooking misty hills",
     keywords: ["which college is best for me", "college finder nepal", "college match quiz"],

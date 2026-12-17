@@ -4,8 +4,8 @@
 //  • Side-by-side compare tray (up to 3 institutions)
 //  • Quiet frosted floating dock when items are queued for comparison
 //  • Detail-page action bar (Save, Compare, Request admission info modal)
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/shims/next-link";
+import { usePathname } from "@/shims/next-navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   createContext,
@@ -373,6 +373,10 @@ export function DetailActionBar({
           phone: fd.get("phone"),
           subject: `Admission enquiry: ${item.name}${chosenProgram ? ` (${chosenProgram})` : ""}`,
           message: note || `Please share updated fee structure, scholarship criteria, and admission deadlines for ${item.name}.`,
+          organizationName: item.name,
+          kind: "institution",
+          website_hp: fd.get("website_hp"),
+          consent: fd.get("consent") === "on",
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -471,7 +475,7 @@ export function DetailActionBar({
                   </span>
                   <p className="mt-4 text-[17px] font-semibold text-[#1d1d1f]">Enquiry received</p>
                   <p className="mx-auto mt-1.5 max-w-sm text-[14px] text-[#86868b]">
-                    We&apos;ve recorded your request for {item.name}. A counsellor will reach out with current fees and intake dates.
+                    Your enquiry for {item.name} has been saved privately for review. SARAS is an education discovery platform and does not provide counselling; please also confirm official fees and dates directly with the institution.
                   </p>
                   <button type="button" onClick={() => setOpen(false)} className="btn btn-primary mt-6">
                     Done
@@ -521,12 +525,21 @@ export function DetailActionBar({
                       />
                     )}
                   </div>
+                  <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                   <textarea
                     name="message"
                     rows={3}
                     placeholder="Ask about fees, scholarships, hostel, or entrance dates…"
                     className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                   />
+                  <label className="flex items-start gap-2 text-[12px] leading-relaxed text-[#6e7178]">
+                    <input type="checkbox" name="consent" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#1f3a93]" />
+                    <span>
+                      I agree to the{" "}
+                      <Link href="/privacy-policy" onClick={() => setOpen(false)} className="font-medium text-[#1f3a93] hover:underline">Privacy Policy</Link>{" "}
+                      and understand SARAS is a discovery platform, not an admissions office.
+                    </span>
+                  </label>
                   {error && <p className="text-[13px] text-[#d70015]">{error}</p>}
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button type="button" onClick={() => setOpen(false)} className="btn btn-secondary">

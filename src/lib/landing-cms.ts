@@ -2,9 +2,7 @@
 // Every section on `/` is stored as a row in `landing_sections` and merged with
 // these typed defaults so admins can edit copy, imagery, CTAs, item limits,
 // featured courses, visibility and section order without touching code.
-import { asc } from "drizzle-orm";
-import { db } from "@/db";
-import { landingSections } from "@/db/schema";
+import { store } from "@/db/store";
 import { SCORE_METHOD } from "@/lib/copy";
 import { DEFAULT_FEATURED_COURSES } from "@/lib/queries";
 
@@ -14,6 +12,7 @@ export type LandingSectionKey =
   | "stage_explorer"
   | "top_colleges_by_course"
   | "featured_colleges"
+  | "featured_universities"
   | "practice_prep"
   | "disciplines"
   | "workspace_tools"
@@ -162,14 +161,14 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
   },
   {
     key: "top_colleges_by_course",
-    label: "Top Colleges by Course",
-    eyebrow: "Featured programmes",
-    title: "Top Colleges by Course",
+    label: "Suggested Colleges by Course",
+    eyebrow: "Course-based discovery",
+    title: "Suggested Colleges by Course",
     titleLine2: "",
     subtitle:
-      "Explore leading colleges grouped by degree. Each listing shows location, university affiliation and a transparent SARAS score.",
-    primaryCtaLabel: "See all top colleges",
-    primaryCtaHref: "/top-colleges",
+      "Explore colleges grouped by degree using transparent, explainable criteria — course availability, location, verification status and documented profile details. Not a paid ranking.",
+    primaryCtaLabel: "See all suggested colleges",
+    primaryCtaHref: "/suggested-colleges",
     secondaryCtaLabel: "Compare side by side",
     secondaryCtaHref: "/compare",
     imageUrl: "",
@@ -198,6 +197,25 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
     imageAlt: "",
     isVisible: true,
     sortOrder: 50,
+    config: {
+      limit: 6,
+    },
+  },
+  {
+    key: "featured_universities",
+    label: "Featured Universities Grid",
+    eyebrow: "Universities",
+    title: "Universities in Nepal",
+    titleLine2: "",
+    subtitle: "Affiliating universities and degree-awarding bodies across Nepal.",
+    primaryCtaLabel: "All universities",
+    primaryCtaHref: "/universities",
+    secondaryCtaLabel: "",
+    secondaryCtaHref: "",
+    imageUrl: "",
+    imageAlt: "",
+    isVisible: false,
+    sortOrder: 55,
     config: {
       limit: 6,
     },
@@ -359,13 +377,8 @@ function pickStr(value: string | null | undefined, fallback: string): string {
  * Loads all landing-page sections merged with defaults, sorted by `sortOrder`.
  * Never throws on an unseeded database — falls back cleanly to defaults.
  */
-export async function getLandingSections(includeHidden = false): Promise<LandingSectionData[]> {
-  let rows: (typeof landingSections.$inferSelect)[] = [];
-  try {
-    rows = await db.select().from(landingSections).orderBy(asc(landingSections.sortOrder));
-  } catch {
-    rows = [];
-  }
+export function getLandingSections(includeHidden = false): LandingSectionData[] {
+  const rows = [...store.landingSections].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const merged: LandingSectionData[] = DEFAULT_LANDING_SECTIONS.map((def) => {
@@ -396,7 +409,7 @@ export async function getLandingSections(includeHidden = false): Promise<Landing
 
 export function getHomeSeo(config: Record<string, string>) {
   const title =
-    config.seo_home_title?.trim() || "SARAS — Best Colleges, Schools & Universities in Nepal | Student Jobs";
+    config.seo_home_title?.trim() || "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal";
   const description =
     config.seo_home_description?.trim() ||
     "Compare colleges, schools, universities, degrees, scholarships, entrance exams and student jobs in Nepal. Find fees, affiliations, locations and objective institutional scores in one place.";
