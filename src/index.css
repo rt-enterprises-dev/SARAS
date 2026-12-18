@@ -121,6 +121,9 @@ body {
     system-ui, sans-serif;
   letter-spacing: -0.022em;
 }
+html[data-brand-font="serif"] .font-display {
+  font-family: Georgia, "Times New Roman", Times, serif;
+}
 
 .eyebrow {
   font-size: 0.8125rem;

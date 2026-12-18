@@ -69,7 +69,7 @@ ${DRAFT_NOTICE}
 <h3>2. Accuracy and changes</h3>
 <p>Tuition fees, seat quotas, eligibility rules, syllabuses, examination dates, scholarship deadlines, and contact details change frequently. Profiles marked <em>Unverified</em>, <em>Pending review</em>, or <em>Sample / demonstration</em> have not been independently confirmed. Always check the official notice or website of the institution, university, conducting body, employer, or government ministry before applying or paying any fee.</p>
 <h3>3. Consultancy claims</h3>
-<p>Information provided by a study-abroad consultancy — including destination services, fees, and university representation claims — is labelled separately from independently verified facts. SARAS does <strong>not</strong> claim to have verified any consultancy licence unless a supporting record has been explicitly checked and marked as verified.</p>
+<p>Information provided by a study-abroad consultancy (including destination services, fees and university representation claims) is labelled separately from independently verified facts. SARAS does <strong>not</strong> claim to have verified any consultancy licence unless a supporting record has been explicitly checked and marked as verified.</p>
 <h3>4. Suggestions and scores</h3>
 <p>&ldquo;Suggested Colleges by Course&rdquo;, match results, and profile completeness scores are discovery aids built from documented profile information. They are <strong>not</strong> official government rankings, endorsements, or measures of teaching quality. Where verified seven-criterion institutional scores are published, the evidence and sources are shown separately.</p>
 <h3>5. External links and safety</h3>
@@ -89,7 +89,7 @@ ${DRAFT_NOTICE}
 <h3>2. Who may advertise</h3>
 <p>Educational organizations (schools, colleges, universities, training centres) and legitimate commercial businesses (such as banks, technology companies, laptop retailers, internet providers, publishers, bookshops, stationery suppliers, and educational technology providers) may advertise, subject to review.</p>
 <h3>3. Prohibited advertising</h3>
-<p>SARAS rejects advertisements that are false, misleading, deceptive, discriminatory, illegal, or harmful to students — including guaranteed admission, guaranteed scholarship, guaranteed visa, or guaranteed exam-pass claims, unlicensed consultancy claims, and paid job-placement scams.</p>
+<p>SARAS rejects advertisements that are false, misleading, deceptive, discriminatory, illegal, or harmful to students, including guaranteed admission, guaranteed scholarship, guaranteed visa, or guaranteed exam-pass claims, unlicensed consultancy claims, and paid job-placement scams.</p>
 <h3>4. Approval, payment, and duration</h3>
 <ul>
   <li>Every advertisement creative must be reviewed and approved by the Super Admin before publication.</li>

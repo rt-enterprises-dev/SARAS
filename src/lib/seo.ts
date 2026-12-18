@@ -238,7 +238,7 @@ export function institutionJsonLd(inst: InstLike, path: string): Json {
     hasOfferCatalog: (inst.degrees ?? []).length
       ? {
           "@type": "OfferCatalog",
-          name: `Programs offered at ${inst.name}`,
+          name: `Programmes offered at ${inst.name}`,
           itemListElement: (inst.degrees ?? []).map((d) => ({
             "@type": "Offer",
             itemOffered: {
@@ -287,7 +287,7 @@ export function universityJsonLd(
     "@id": `${canonical(`/universities/${uni.slug}`)}#university`,
     name: uni.fullname,
     url: canonical(`/universities/${uni.slug}`),
-    description: stripTags(uni.description, 300) || `${uni.fullname} — university profile, programs and affiliated colleges.`,
+    description: stripTags(uni.description, 300) || `${uni.fullname}: university profile, programmes and affiliated colleges.`,
     image: canonicalImage(uni.featuredImage, "/images/edu-abroad.jpg"),
     logo: canonicalImage(uni.logo),
     sameAs: safeHttpUrl(typeof c.website_url === "string" ? c.website_url : typeof c.website === "string" ? c.website : null)
@@ -328,7 +328,7 @@ export function courseJsonLd(
     "@id": `${canonical(`/degree/${degree.slug}`)}#course`,
     name: degree.title,
     alternateName: degree.shortName || undefined,
-    description: stripTags(degree.description, 300) || `${degree.title} degree in Nepal — colleges, fees and eligibility.`,
+    description: stripTags(degree.description, 300) || `${degree.title} degree in Nepal: colleges, fees and eligibility.`,
     url: canonical(`/degree/${degree.slug}`),
     image: canonicalImage(degree.featuredImage, "/images/edu-convocation.jpg"),
     educationalLevel: /\bmaster\b|\bmba\b|\bmbs\b|\bmsc\b|\bmca\b|\bmph\b|\bllm\b|\bm\.?ed\b/i.test(`${degree.shortName ?? ""} ${degree.title}`)

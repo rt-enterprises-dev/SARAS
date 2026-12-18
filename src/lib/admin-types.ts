@@ -68,6 +68,173 @@ export function emptyConsultancyEvidence(destinations: string[] = []): Consultan
   };
 }
 
+export type GalleryImage = {
+  id: string;
+  url: string;
+  caption: string;
+  alt: string;
+  category: string;
+  featured?: boolean;
+};
+
+export type MediaItem = {
+  id: string;
+  name: string;
+  url: string;
+  category: string;
+  alt: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+
+export type StaffRole =
+  | "super_admin"
+  | "admin"
+  | "content_manager"
+  | "institution_manager"
+  | "finance_manager"
+  | "moderator"
+  | "support_staff";
+
+export type StaffAccount = {
+  id: string;
+  name?: string;
+  email: string;
+  role: StaffRole;
+  active: boolean;
+  salt?: string | null;
+  hash?: string | null;
+  iter?: number;
+  failed?: number;
+  lockedUntil?: number;
+  sessionToken?: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+};
+
+export type InstitutionRegistrationStatus =
+  | "draft"
+  | "submitted"
+  | "under_review"
+  | "more_info_required"
+  | "approved"
+  | "rejected"
+  | "suspended";
+
+export type InstitutionRegistrationRequest = {
+  id: string;
+  kind: "school" | "college" | "university" | "preschool";
+  requestMode: "claim_existing" | "new_listing";
+  targetListingId: string | null;
+  institutionName: string;
+  instituteType: string;
+  province: string;
+  district: string;
+  locality: string;
+  address: string;
+  website: string;
+  officialEmail: string;
+  phone: string;
+  repName: string;
+  repDesignation: string;
+  repEmail: string;
+  repPhone: string;
+  salt: string;
+  hash: string;
+  iter: number;
+  evidenceSummary: string;
+  evidenceDocName: string;
+  evidenceDocDataUrl: string | null;
+  termsAcceptedAt: string;
+  status: InstitutionRegistrationStatus;
+  adminNote: string;
+  assignedAccountId: string | null;
+  history: { at: string; actor: string; status: InstitutionRegistrationStatus; note: string }[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InstitutionAccountRole = "owner" | "manager";
+export type InstitutionAccountStatus = "invited" | "active" | "suspended" | "revoked";
+
+export type InstitutionAccount = {
+  id: string;
+  institutionId: string;
+  email: string;
+  role: InstitutionAccountRole;
+  status: InstitutionAccountStatus;
+  inviteToken: string | null;
+  invitedAt: string;
+  inviteExpiresAt?: string;
+  activatedAt: string | null;
+  lastLoginAt: string | null;
+  salt: string | null;
+  hash: string | null;
+  iter: number;
+};
+
+export type SubscriptionPlanId = "standard" | "medium" | "premium";
+
+export type SubscriptionPlan = {
+  id: SubscriptionPlanId;
+  name: string;
+  description: string;
+  benefits: string[];
+  limits: {
+    galleryPhotos: number;
+    featuredPlacement: boolean;
+    priorityVisibility: boolean;
+    promotionalPlacements: number;
+  };
+  priceNpr: number;
+  active: boolean;
+};
+
+export type SubscriptionStatus = "active" | "expiring_soon" | "expired" | "suspended" | "cancelled";
+
+export type Subscription = {
+  id: string;
+  institutionId: string;
+  planId: SubscriptionPlanId;
+  status: SubscriptionStatus;
+  startDate: string;
+  expiryDate: string;
+  days: number;
+  priceNpr: number;
+  notes: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type SubscriptionHistoryEntry = {
+  id: string;
+  subscriptionId: string;
+  institutionId: string;
+  action: "activated" | "renewed" | "upgraded" | "downgraded" | "suspended" | "reactivated" | "cancelled" | "adjusted";
+  fromPlanId: SubscriptionPlanId | null;
+  toPlanId: SubscriptionPlanId;
+  days: number;
+  startDate: string;
+  expiryDate: string;
+  priceNpr: number;
+  note: string;
+  actor: string;
+  at: string;
+};
+
+export type ProfileSubmission = {
+  id: string;
+  institutionId: string;
+  submittedBy: string;
+  submittedAt: string;
+  status: "pending" | "approved" | "changes_requested";
+  changes: Record<string, unknown>;
+  adminNote: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+};
+
 export type Listing = {
   id: string;
   num: number;
@@ -90,6 +257,15 @@ export type Listing = {
   mapUrl: string;
   logo: string | null;
   image: string | null;
+  bannerImage?: string | null;
+  bannerAlt?: string;
+  logoSize?: "small" | "medium" | "large";
+  logoPosition?: "bottom-left" | "top-left";
+  gallery?: GalleryImage[];
+  accreditation?: string;
+  socialFacebook?: string;
+  socialInstagram?: string;
+  socialLinkedin?: string;
   description: string;
   courses: { name: string; duration: string; fee: string }[];
   universityIds?: number[];
@@ -549,6 +725,16 @@ export type AdminData = {
   exams: AdminExam[];
   shortCourses: AdminShortCourse[];
   landingSections: Record<string, LandingSectionOverride>;
+  /** Unpublished homepage section drafts, kept separate from the live sections above. */
+  landingSectionDrafts: Record<string, LandingSectionOverride>;
+  mediaLibrary: MediaItem[];
+  staff: StaffAccount[];
+  institutionAccounts: InstitutionAccount[];
+  subscriptionPlans: SubscriptionPlan[];
+  subscriptions: Subscription[];
+  subscriptionHistory: SubscriptionHistoryEntry[];
+  profileSubmissions: ProfileSubmission[];
+  registrationRequests: InstitutionRegistrationRequest[];
   faqs: { question: string; answer: string }[];
   cmsPages: AdminCmsPage[];
   scores: AdminScoreRecord[];

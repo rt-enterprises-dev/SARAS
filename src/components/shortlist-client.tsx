@@ -145,7 +145,7 @@ export function ShortlistClient() {
                     value={item.note}
                     onChange={(e) => updateSaved(item.slug, { note: e.target.value })}
                     rows={2}
-                    placeholder="Private notes — fee quote, visit date, contact person, pros & cons…"
+                    placeholder="Private notes: fee quote, visit date, contact person, pros & cons…"
                     className="mt-4 w-full resize-none rounded-[12px] bg-[#fbfbfd] px-3.5 py-2.5 text-[13px] text-[#1d1d1f] ring-1 ring-black/[0.06] outline-none placeholder:text-[#86868b] focus:bg-white focus:ring-[#1f3a93]"
                   />
                 </article>

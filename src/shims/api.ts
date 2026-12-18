@@ -10,7 +10,7 @@ import { store } from "@/db/store";
 import { addEnquiry } from "@/lib/admin-store";
 import { saraScore } from "@/lib/copy";
 import { resolveInstitutionLogo } from "@/lib/logo-resolver";
-import { searchAll } from "@/lib/queries";
+import { isRecommendationEligible, searchAll } from "@/lib/queries";
 import { instHref } from "@/lib/site";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,7 +96,8 @@ async function handleContact(init?: RequestInit): Promise<Response> {
   const limited = checkRateLimit();
   if (limited) return json({ error: limited }, 429);
 
-  addEnquiry({ name, email, phone, subject, message, kind, organizationName, consentAt: new Date().toISOString() });
+  const saved = addEnquiry({ name, email, phone, subject, message, kind, organizationName, consentAt: new Date().toISOString() });
+  if (!saved.ok) return json({ error: saved.error ?? "Your message could not be saved. Please try again." }, 503);
   return json({ ok: true, message: "Thanks! We will get back to you soon." }, 201);
 }
 
@@ -107,7 +108,7 @@ function handleCompare(url: URL): Response {
     if (q.length > 100) return json({ error: "Query too long" }, 400);
     const term = q.toLowerCase();
     const rows = store.institutions
-      .filter((r) => [r.name, r.district, r.city].some((v) => (v ?? "").toLowerCase().includes(term)))
+      .filter((r) => isRecommendationEligible(r, "College") && [r.name, r.district, r.city].some((v) => (v ?? "").toLowerCase().includes(term)))
       .slice(0, 8);
     return json({
       suggestions: rows.map((r) => ({
@@ -129,7 +130,7 @@ function handleCompare(url: URL): Response {
   const slugs = [...new Set(rawSlugs.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, 3);
   const items = slugs
     .map((sl) => store.institutions.find((r) => r.slug === sl))
-    .filter((r): r is NonNullable<typeof r> => Boolean(r))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r) && isRecommendationEligible(r!, "College"))
     .map((inst) => {
       const degIds = new Set(store.institutionDegrees.filter((l) => l.institutionId === inst.id).map((l) => l.degreeId));
       const uniIds = new Set(store.institutionUniversities.filter((l) => l.institutionId === inst.id).map((l) => l.universityId));
@@ -233,7 +234,7 @@ function handleMatch(url: URL): Response {
         hasContact: Boolean(inst.websiteUrl) || phones.length > 0,
         locationParts: (inst.city ? 1 : 0) + (inst.district ? 1 : 0),
       });
-      if (inst.verificationStatus === "sample") return null;
+      if (!isRecommendationEligible(inst)) return null;
       const scoreRow = store.institutionScores.find((row) => row.entityType === "institution" && row.entityId === inst.id);
       const hasVerifiedScore = Boolean(scoreRow && scoreRow.overallScore !== null && scoreRow.verifiedCriteriaCount > 0);
       const priorityScore = priority === "programs"
@@ -265,7 +266,7 @@ function handleMatch(url: URL): Response {
           ? "Offers a secondary / +2 school pathway"
           : `Lists ${fieldDegrees.map((degree) => degree.shortName || degree.title).slice(0, 3).join(", ")}${discipline ? ` in ${discipline.title}` : ""}`,
         location === "any" ? `Located in ${inst.district ?? "Nepal"}` : location === "valley" ? "Inside Kathmandu Valley" : "Outside Kathmandu Valley",
-        inst.isVerified ? "Verified by the Super Admin" : "Starter profile — verification still pending",
+        inst.isVerified ? "Verified by the Super Admin" : "Starter profile: verification still pending",
       ];
       const matchPercent = Math.min(98, Math.round(58 + normalizedScore * 0.32 + (inst.isVerified ? 4 : 0)));
       return {

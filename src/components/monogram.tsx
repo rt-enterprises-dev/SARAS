@@ -1,7 +1,7 @@
 // Refined academic crest & monogram emblems for SARAS.
 // Used whenever an institution has not yet supplied an authorized official logo.
 // Each name maps deterministically to a dignified academic palette and crisp
-// heraldic silhouette tailored to its institution kind — zero third-party artwork,
+// heraldic silhouette tailored to its institution kind : zero third-party artwork,
 // zero hooks (safe in both Server and Client Components).
 import { useId } from "react";
 import type { InstitutionKind } from "@/lib/media";

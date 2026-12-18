@@ -8,6 +8,7 @@ import Link from "@/shims/next-link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { EASE } from "@/components/motion";
+import { imageSrc } from "@/lib/site";
 
 export type StageEntry = {
   href: string;
@@ -75,13 +76,13 @@ export function StageExplorer({ stages }: { stages: StageData[] }) {
           animate={reduce ? undefined : { opacity: 1, y: 0 }}
           exit={reduce ? undefined : { opacity: 0, y: -8 }}
           transition={{ duration: 0.34, ease: EASE }}
-          className="grid items-stretch gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12"
+          className="grid min-w-0 grid-cols-1 items-stretch gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12"
         >
           {/* Left: cohesive editorial photograph with crisp quiet caption */}
-          <div className="group relative min-h-[290px] overflow-hidden rounded-[22px] bg-[#ebeae6] lg:min-h-[420px]">
+          <div className="group relative min-w-0 min-h-[290px] overflow-hidden rounded-[22px] bg-[#ebeae6] lg:min-h-[420px]">
             <motion.img
               key={stage.image}
-              src={stage.image}
+              src={imageSrc(stage.image) ?? stage.image}
               alt={stage.imageAlt}
               initial={reduce ? undefined : { scale: 1.045 }}
               animate={reduce ? undefined : { scale: 1 }}
@@ -106,7 +107,7 @@ export function StageExplorer({ stages }: { stages: StageData[] }) {
           </div>
 
           {/* Right: curated live PostgreSQL picks for this pathway */}
-          <div className="flex flex-col justify-between rounded-[22px] border border-black/[0.07] bg-white p-6 md:p-8">
+          <div className="flex min-w-0 flex-col justify-between rounded-[22px] border border-black/[0.07] bg-white p-6 md:p-8">
             <div>
               <div className="flex items-baseline justify-between gap-4 border-b border-black/[0.07] pb-4">
                 <p className="text-[12px] font-medium text-[#6e7178]">Recommended starting points</p>

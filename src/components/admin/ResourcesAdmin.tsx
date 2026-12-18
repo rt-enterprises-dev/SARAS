@@ -1,5 +1,5 @@
 "use client";
-// Phase 1.3 — Academic resource management:
+// Phase 1.3 : Academic resource management:
 // Study notes, Subjects, Syllabuses, Examination papers & model questions (with solutions),
 // Scholarships, Entrance examinations, and Short courses.
 // Enforces source and review/authenticity gates before publishing factual resources.
@@ -387,7 +387,7 @@ function ScholarshipsTab({ onReport }: { onReport: (r: { ok: boolean; error?: st
           {d.scholarships.map((sc) => (
             <tr key={sc.id}>
               <td className="px-2 py-2.5 font-medium">{sc.name}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{sc.category || "—"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{sc.category || "Not listed"}</td>
               <td className="px-2 py-2.5 text-[#424245]">{sc.applicationDeadline || "Confirm notice"}</td>
               <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[sc.reviewStatus]}>{sc.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={sc.status === "published" ? "green" : "gray"}>{sc.status}</Pill></td>
@@ -455,8 +455,8 @@ function ExamsTab({ onReport }: { onReport: (r: { ok: boolean; error?: string },
           {d.exams.map((e) => (
             <tr key={e.id}>
               <td className="px-2 py-2.5 font-medium">{e.title}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{e.conductedBy || "—"}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{e.examDate || "—"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{e.conductedBy || "Not listed"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{e.examDate || "Not listed"}</td>
               <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[e.reviewStatus]}>{e.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={e.status === "published" ? "green" : "gray"}>{e.status}</Pill></td>
               <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">
@@ -540,9 +540,9 @@ function ShortCoursesTab({ onReport }: { onReport: (r: { ok: boolean; error?: st
           {d.shortCourses.map((c) => (
             <tr key={c.id}>
               <td className="px-2 py-2.5 font-medium">{c.title}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{c.courseType || "—"}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{c.duration || "—"}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{c.institutionName || "—"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{c.courseType || "Not listed"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{c.duration || "Not listed"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{c.institutionName || "Not listed"}</td>
               <td className="px-2 py-2.5"><Pill tone={REVIEW_TONE[c.reviewStatus]}>{c.reviewStatus.replace("_", " ")}</Pill></td>
               <td className="px-2 py-2.5"><Pill tone={c.status === "published" ? "green" : "gray"}>{c.status}</Pill></td>
               <td className="px-2 py-2.5 text-right whitespace-nowrap space-x-3">

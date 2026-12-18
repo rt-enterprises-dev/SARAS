@@ -2,10 +2,12 @@
 // Super Admin console: setup, sign-in (with lockout), session expiry, sidebar and routing.
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/shims/next-link";
-import { usePathname, useRouter } from "@/shims/next-navigation";
+import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { SarasLockup, SarasMark } from "@/components/saras-logo";
 import {
+  STAFF_ROLE_LABEL,
   createSuperAdmin,
+  currentRole,
   getSession,
   hasSuperAdmin,
   login,
@@ -22,17 +24,27 @@ import { AdsOverview, AdvertiserAdmin, CampaignDetail, CampaignForm, PackageAdmi
 import { AdsCalendarAdmin, BusinessReportAdmin, PaymentsAdmin } from "@/components/admin/AdsCalendarPayments";
 import { AuditAdmin, CategoriesAdmin, Dashboard, EnquiriesAdmin, LocationsAdmin, SettingsAdmin } from "@/components/admin/OpsAdmin";
 import { listListings, listCampaigns, loadData } from "@/lib/admin-store";
+import { CollegeSchoolAdmin, MediaLibraryAdmin, StaffAdmin } from "@/components/admin/AdminExtras";
+import { InstitutionAccountsAdmin, ProfileSubmissionsAdmin, RegistrationRequestsAdmin, SubscriptionAdmin } from "@/components/admin/InstitutionAdmin";
 
 const NAV: { href: string; label: string; match: string }[] = [
   { href: "/admin", label: "Dashboard", match: "/admin" },
+  { href: "/admin/colleges", label: "Colleges", match: "/admin/colleges" },
+  { href: "/admin/schools", label: "Schools", match: "/admin/schools" },
   { href: "/admin/organizations", label: "Organizations", match: "/admin/organizations" },
+  { href: "/admin/registrations", label: "Registration requests", match: "/admin/registrations" },
+  { href: "/admin/institutions", label: "Institution accounts", match: "/admin/institutions" },
+  { href: "/admin/subscriptions", label: "Subscriptions", match: "/admin/subscriptions" },
+  { href: "/admin/submissions", label: "Institution submissions", match: "/admin/submissions" },
   { href: "/admin/catalogue", label: "Academic catalogue", match: "/admin/catalogue" },
   { href: "/admin/resources", label: "Resources", match: "/admin/resources" },
   { href: "/admin/jobs", label: "Jobs", match: "/admin/jobs" },
   { href: "/admin/advertising", label: "Advertising", match: "/admin/advertising" },
   { href: "/admin/enquiries", label: "Enquiries", match: "/admin/enquiries" },
   { href: "/admin/content", label: "Website content", match: "/admin/content" },
+  { href: "/admin/media", label: "Media library", match: "/admin/media" },
   { href: "/admin/locations", label: "Locations", match: "/admin/locations" },
+  { href: "/admin/staff", label: "Users & staff", match: "/admin/staff" },
   { href: "/admin/settings", label: "Settings", match: "/admin/settings" },
   { href: "/admin/audit", label: "Audit log", match: "/admin/audit" },
 ];
@@ -135,20 +147,36 @@ function LoginForm({ onDone }: { onDone: () => void }) {
 function Shell({ onSignOut }: { onSignOut: () => void }) {
   useAdminSync();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const user = getSession()?.email ?? "";
   const path = pathname.replace(/\/+$/, "") || "/admin";
   const parts = path.split("/").filter(Boolean); // ["admin", ...]
   const rest = parts.slice(1);
-  const pending = loadData().campaigns.filter((c) => !c.cancelled && (c.approval === "submitted" || c.approval === "pending")).length;
+  const d = loadData();
+  const pending = d.campaigns.filter((c) => !c.cancelled && (c.approval === "submitted" || c.approval === "pending")).length;
   const pendingVerif = listListings().filter((l) => l.verification.status === "pending").length;
+  const pendingRegs = (d.registrationRequests ?? []).filter((r) => r.status === "submitted" || r.status === "under_review").length;
+  const pendingSubs = (d.profileSubmissions ?? []).filter((s) => s.status === "pending").length;
+  const roleLabel = STAFF_ROLE_LABEL[currentRole()];
 
   let body: ReactNode;
   const [a, b, c] = rest;
   if (rest.length === 0 || (rest.length === 1 && a === "login")) body = <Dashboard />;
+  else if (a === "colleges" || a === "schools") {
+    body = <CollegeSchoolAdmin kind={a === "colleges" ? "college" : "school"} />;
+  } else if (a === "media") body = <MediaLibraryAdmin />;
+  else if (a === "registrations") body = <RegistrationRequestsAdmin />;
+  else if (a === "institutions") body = <InstitutionAccountsAdmin />;
+  else if (a === "subscriptions") body = <SubscriptionAdmin />;
+  else if (a === "submissions") body = <ProfileSubmissionsAdmin />;
+  else if (a === "staff") body = <StaffAdmin />;
   else if (a === "organizations") {
     if (!b) body = <OrgList />;
-    else if (b === "new") body = <OrgForm key="new" />;
+    else if (b === "new") {
+      const kind = searchParams.get("kind");
+      body = <OrgForm key={kind ?? "new"} initialKind={kind === "school" || kind === "college" || kind === "university" || kind === "preschool" ? kind : "college"} />;
+    }
     else if (c === "edit") {
       const found = listListings().find((l) => l.id === b);
       if (found) body = <OrgForm key={found.id} listing={found} />;
@@ -203,7 +231,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
             <SarasMark size={26} />
             <div className="min-w-0">
               <p className="font-display text-[14px] font-semibold leading-none tracking-[0.08em] text-[#16181d]">SARAS</p>
-              <p className="mt-1 text-[10.5px] uppercase tracking-[0.12em] text-[#6e7178]">Super Admin</p>
+              <p className="mt-1 text-[10.5px] uppercase tracking-[0.12em] text-[#6e7178]">{roleLabel}</p>
             </div>
           </div>
           <nav aria-label="Admin" className="flex-1 overflow-y-auto">
@@ -214,6 +242,8 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
                     <span>{item.label}</span>
                     {item.href === "/admin/advertising" && pending > 0 && <span className="rounded-full bg-[#b88c3e]/20 px-1.5 text-[10.5px] text-[#8b6829]">{pending}</span>}
                     {item.href === "/admin/organizations" && pendingVerif > 0 && <span className="rounded-full bg-[#b88c3e]/20 px-1.5 text-[10.5px] text-[#8b6829]">{pendingVerif}</span>}
+                    {item.href === "/admin/registrations" && pendingRegs > 0 && <span className="rounded-full bg-[#b88c3e]/20 px-1.5 text-[10.5px] text-[#8b6829]">{pendingRegs}</span>}
+                    {item.href === "/admin/submissions" && pendingSubs > 0 && <span className="rounded-full bg-[#b88c3e]/20 px-1.5 text-[10.5px] text-[#8b6829]">{pendingSubs}</span>}
                   </Link>
                 </li>
               ))}

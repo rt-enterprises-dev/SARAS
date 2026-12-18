@@ -68,10 +68,10 @@ export const ADVERTISER_CATEGORIES = ["School / College / University", "Study-ab
 
 function placementLabel(placements: Placement[], id: string) {
   const p = placements.find((x) => x.id === id);
-  return p ? `${p.label}` : "—";
+  return p ? `${p.label}` : "Not listed";
 }
 function advertiserName(list: Advertiser[], id: string) {
-  return list.find((a) => a.id === id)?.company ?? "—";
+  return list.find((a) => a.id === id)?.company ?? "Not listed";
 }
 
 /* ------------------------------------------------------------------ */
@@ -579,7 +579,7 @@ export function PackageAdmin() {
                 <td className="px-2 py-3 tabular-nums">{fmtNpr(p.price)}</td>
                 <td className="px-2 py-3">{p.durationDays} days</td>
                 <td className="px-2 py-3 text-[#424245]">{p.placementIds.map((id) => placements.find((x) => x.id === id)?.label).filter(Boolean).join(", ") || "Any"}</td>
-                <td className="px-2 py-3">{p.impressionLimit ?? "—"}</td>
+                <td className="px-2 py-3">{p.impressionLimit ?? "Not listed"}</td>
                 <td className="px-2 py-3">{p.renewable ? "Yes" : "No"}</td>
                 <td className="px-2 py-3">{p.available ? <Pill tone="green">Yes</Pill> : <Pill tone="gray">No</Pill>}</td>
                 <td className="px-2 py-3 text-right"><button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button></td>

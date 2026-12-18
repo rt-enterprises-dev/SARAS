@@ -429,7 +429,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                         ))}
                       </div>
                     ) : (
-                      <span className="text-[#86868b]">—</span>
+                      <span className="text-[#86868b]">Not listed</span>
                     )}
                   </td>
                 ))}
@@ -499,7 +499,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                         Official website ↗
                       </a>
                     )}
-                    {!c.phones.length && !c.websiteUrl && <span className="text-[#86868b]">—</span>}
+                    {!c.phones.length && !c.websiteUrl && <span className="text-[#86868b]">Not listed</span>}
                   </td>
                 ))}
               </tr>
@@ -526,7 +526,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                               </span>
                             ) : (
                               <span className="text-[#c7c7cc]" aria-label="Not listed">
-                                —
+                               :
                               </span>
                             )}
                           </td>

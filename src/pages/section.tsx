@@ -64,6 +64,7 @@ import {
   instHref,
   isPreviewJob,
   parseFaq,
+  seoOverride,
   youtubeEmbed,
 } from "@/lib/site";
 import { placeLabel, publicVerificationLabel } from "@/lib/copy";
@@ -170,8 +171,11 @@ export function generateMetadata({ params }: { params: { section: string } }) {
   if (!meta) return { title: "Page not found" };
 
   const path = section === "top-colleges" ? "/suggested-colleges" : `/${section}`;
-  const title = "title" in meta ? meta.title : section;
-  const description = "description" in meta ? meta.description : "";
+  const baseTitle = "title" in meta ? meta.title : section;
+  const baseDescription = "description" in meta ? meta.description : "";
+  const seo = seoOverride(getSiteConfig(), section);
+  const title = seo.title ?? baseTitle;
+  const description = seo.description ?? baseDescription;
   const image = "banner" in meta && meta.banner ? meta.banner : "/images/hero-campus.jpg";
   const h1 = "h1" in meta && meta.h1 ? meta.h1 : title;
 
@@ -425,13 +429,13 @@ export default function SectionPage({ params, searchParams }: Props) {
             paragraphs={
               level === "School"
                 ? [
-                    "After SEE, most students in Nepal choose between +2 Science, Management, Humanities and Law, or an A-Level program. The stream you pick shapes which entrance exams you can sit and which degrees you can apply for later, so it is worth comparing schools on more than reputation alone.",
+                    "After SEE, most students in Nepal choose between +2 Science, Management, Humanities and Law, or an A-Level programme. The stream you pick shapes which entrance exams you can sit and which degrees you can apply for later, so it is worth comparing schools on more than reputation alone.",
                     "Look at the board or curriculum (NEB, Cambridge A-Levels), the teaching style, laboratory and library facilities, past results, extra charges beyond the published fee, and how far the campus is from home. Fee structures vary widely between private and community schools, and several offer merit waivers based on SEE GPA.",
-                    "Use the filters above to narrow by district, institute type and stream, then open a school profile to read the fee structure, placement record, facilities and FAQs. Save the ones you like to your shortlist and compare up to three side by side.",
+                    "Use the filters above to narrow by district, institute type and stream, then open a school profile to read the fee structure, placement record, facilities and FAQs. Save the schools you like to your shortlist to compare their details.",
                   ]
                 : [
-                    "Nepali colleges differ more than their brochures suggest. The same degree — BSc CSIT, BIT, BBA, BCA, BHM or BE — can vary sharply in tuition, university affiliation, lab quality, faculty experience, internship support and class timing.",
-                    "Start with the degree and the affiliating university, because that determines your syllabus, exam schedule and the value of your certificate. Then compare the total fee for the full program (not just the first semester), scholarship and merit waiver criteria, location and commute, and whether the college runs morning, day or evening shifts.",
+                    "Nepali colleges differ more than their brochures suggest. The same degree (BSc CSIT, BIT, BBA, BCA, BHM or BE) can vary sharply in tuition, university affiliation, lab quality, faculty experience, internship support and class timing.",
+                    "Start with the degree and the affiliating university, because that determines your syllabus, exam schedule and the value of your certificate. Then compare the total fee for the full programmeme (not just the first semester), scholarship and merit waiver criteria, location and commute, and whether the college runs morning, day or evening shifts.",
                     "Finally, check the objective signals that brochures leave out: the SARAS institutional score, verified infrastructure and faculty details, placement and internship records, libraries, laboratories, hostels and accessibility. Save your finalists to a shortlist and compare up to three colleges side by side before you apply.",
                   ]
             }
@@ -447,7 +451,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                   ]
                 : [
                     "University affiliation and which degree is awarded",
-                    "Total program fee, not just first-semester tuition",
+                    "Total programme fee, not just first-semester tuition",
                     "Scholarship, merit waiver and instalment options",
                     "Objective SARAS institutional score and verified criteria",
                     "Placement, internship and career support record",
@@ -560,9 +564,9 @@ export default function SectionPage({ params, searchParams }: Props) {
           <SeoCopy
             title="Understanding universities and affiliations in Nepal"
             paragraphs={[
-              "Most colleges in Nepal do not award their own degrees. They are affiliated to a university — Tribhuvan University, Kathmandu University, Purbanchal University, Pokhara University, Nepal Sanskrit University or Mid-Western University — which sets the syllabus, conducts examinations and issues the certificate.",
-              "A growing number of colleges also partner with foreign universities in the UK, Malaysia, the US and Australia, offering international degrees studied in Nepal. These programs usually follow a different assessment model, with more coursework and fewer final examinations, and they cost more.",
-              "When you compare colleges, always check which body awards the degree: it affects recognition, further study, professional licensing and visa assessments if you plan to study or work abroad. Open a university profile below to see its programs, rankings, contact details and every college affiliated to it.",
+              "Most colleges in Nepal do not award their own degrees. They are affiliated with a university (Tribhuvan University, Kathmandu University, Purbanchal University, Pokhara University, Nepal Sanskrit University or Mid-Western University), which sets the syllabus, conducts examinations and issues the certificate.",
+              "A growing number of colleges also partner with foreign universities in the UK, Malaysia, the US and Australia, offering international degrees studied in Nepal. These programmes usually follow a different assessment model, with more coursework and fewer final examinations, and they cost more.",
+              "When you compare colleges, always check which body awards the degree: it affects recognition, further study, professional licensing and visa assessments if you plan to study or work abroad. Open a university profile below to see its programmes, rankings, contact details and every college affiliated to it.",
             ]}
             points={[
               "Which university awards the final degree",
@@ -641,7 +645,7 @@ export default function SectionPage({ params, searchParams }: Props) {
         <SeoCopy
           title="Bachelor's and master's degrees in Nepal, explained"
           paragraphs={[
-            "Undergraduate study in Nepal is dominated by a handful of degrees. In technology, students choose between BSc CSIT (Tribhuvan University, four years), BIT, BCA and BSc IT, each with a different balance of theory, mathematics and practical work. In management, BBA, BBM and BBS lead to MBA and MBS at postgraduate level. Engineering routes run through IOE-affiliated BE programs, medicine through MBBS after CEE, and hospitality through BHM.",
+            "Undergraduate study in Nepal is dominated by a handful of degrees. In technology, students choose between BSc CSIT (Tribhuvan University, four years), BIT, BCA and BSc IT, each with a different balance of theory, mathematics and practical work. In management, BBA, BBM and BBS lead to MBA and MBS at postgraduate level. Engineering routes run through IOE-affiliated BE programmes, medicine through MBBS after CEE, and hospitality through BHM.",
             "The same degree title can be delivered very differently depending on the university awarding it and the college teaching it. Fee ranges for a full bachelor's program typically run from a few lakh rupees at public constituent campuses to well over ten lakh at private and internationally affiliated colleges, before scholarships.",
             "Open any degree below to see the colleges that offer it, the discipline it belongs to, entry requirements and related degrees. Then use the comparison tool to line up three colleges side by side, or check your eligibility with the GPA converter.",
           ]}
@@ -687,14 +691,14 @@ export default function SectionPage({ params, searchParams }: Props) {
     );
   }
 
-  /* ---------- Programs ---------- */
+  /* ---------- Programmes ---------- */
   if (section === "programs") {
     const result = listPrograms({ q, page });
     return (
       <>
-        <SectionHero section={section} count={result.total} countLabel="Programs" />
+        <SectionHero section={section} count={result.total} countLabel="Programmes" />
         <div className="container py-8">
-          <FilterBar q={q} placeholder="Search programs, e.g. Law, Management..." fields={[]} />
+          <FilterBar q={q} placeholder="Search programmes, e.g. Law, Management..." fields={[]} />
           <div className="mt-8">
             {result.items.length === 0 ? (
               <EmptyState title="No programs found" message="Try a different search term." />
@@ -706,7 +710,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                     href={`/programs/${p.slug}`}
                     image={degreeImage(p.title, p.code)}
                     title={p.title}
-                    subtitle={p.levelName ?? p.code ?? "Program"}
+                    subtitle={p.levelName ?? p.code ?? "Programme"}
                     body={excerpt(p.metaDescription ?? p.careers ?? p.curriculum, 120)}
                     badges={[p.deliveryType ?? "", p.duration ?? ""].filter(Boolean)}
                     aspect="aspect-[16/7]"
@@ -1072,7 +1076,7 @@ export default function SectionPage({ params, searchParams }: Props) {
       { title: "Degrees", items: r.degrees.map((d) => ({ href: `/degree/${d.slug}`, title: d.title, subtitle: d.shortName ?? undefined })) },
       { title: "Universities", items: r.universities.map((u) => ({ href: `/universities/${u.slug}`, title: u.fullname })) },
       { title: "Disciplines", items: r.disciplines.map((d) => ({ href: `/disciplines/${d.slug}`, title: d.title })) },
-      { title: "Programs", items: r.programs.map((p) => ({ href: `/programs/${p.slug}`, title: p.title })) },
+      { title: "Programmes", items: r.programs.map((p) => ({ href: `/programs/${p.slug}`, title: p.title })) },
       { title: "Blogs", items: r.blogs.map((b) => ({ href: `/blogs/${b.slug}`, title: b.title })) },
       { title: "News & Notice", items: r.news.map((n) => ({ href: `/news/${n.slug}`, title: n.title })) },
       { title: "Events", items: r.events.map((e) => ({ href: `/events/${e.slug}`, title: e.title })) },
@@ -1267,6 +1271,27 @@ export default function SectionPage({ params, searchParams }: Props) {
     return (
       <>
         <SectionHero section="membership" />
+        <div className="container pt-10">
+          <div className="grid gap-4 rounded-[22px] border border-black/[0.08] bg-[#f5f4f0] p-6 md:grid-cols-2 md:items-center md:p-8">
+            <div>
+              <p className="eyebrow">Institution portal</p>
+              <h2 className="font-display mt-1 text-[1.45rem] font-semibold tracking-[-0.02em] text-[#16181d]">
+                Manage your school, college or university on SARAS
+              </h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-[#424245]">
+                Search for your existing SARAS listing to claim representative access, or submit a new institution for Super Admin review. Basic listings are free, and verification is independent of paid plans.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 md:justify-end">
+              <Link href="/register-institution" className="btn btn-primary">
+                Register your institution
+              </Link>
+              <Link href="/institution" className="btn btn-secondary">
+                Institution sign in
+              </Link>
+            </div>
+          </div>
+        </div>
         <div className="container grid grid-cols-1 gap-10 py-10 lg:grid-cols-3">
           <div className="prose-saras lg:col-span-2">
             <SafeHtml html={config.legal_membership_pricing} rebrand />

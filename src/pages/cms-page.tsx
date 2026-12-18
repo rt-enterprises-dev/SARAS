@@ -16,7 +16,7 @@ export function generateMetadata({ params }: Props): Metadata {
   const { slug } = params;
   const page = getCmsPage(slug);
   if (!page) return { title: "Page not found" };
-  const description = page.metaDescription || page.subtitle || `${page.title} — SARAS.`;
+  const description = page.metaDescription || page.subtitle || `${page.title}: SARAS.`;
   const image = imageSrc(page.ogImage) || imageSrc(page.heroImage) || "/images/edu-campus-life.jpg";
   return {
     title: page.metaTitle || page.title,

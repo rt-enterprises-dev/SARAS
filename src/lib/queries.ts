@@ -7,6 +7,7 @@ import { store } from "@/db/store";
 import { saraScore } from "@/lib/copy";
 import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { ALL_DISTRICTS, PROVINCES } from "@/lib/nepal";
+import { loadData } from "@/lib/admin-store";
 
 export const PAGE_SIZE = 12;
 
@@ -212,6 +213,182 @@ export function categoryOptions(
 /* ------------------------------------------------------------------ */
 /* Colleges & schools                                                   */
 /* ------------------------------------------------------------------ */
+/** Public recommendations exclude unpublished/invalid records, never just UI badges. */
+export function isRecommendationEligible(
+  institution: { levels: string[]; verificationStatus?: string | null },
+  level?: "College" | "School",
+): boolean {
+  if (level && !institution.levels.includes(level)) return false;
+  return !["sample", "rejected", "suspended", "archived"].includes(institution.verificationStatus ?? "");
+}
+
+export type SchoolRecommendation = Omit<(typeof store.institutions)[number], "streams"> & {
+  href: string;
+  logo: string | null;
+  streams: string[];
+  stages: string[];
+};
+
+/** Stages that belong to early childhood and primary education. */
+const EARLY_CHILDHOOD_STAGES = ["Playgroup", "Nursery", "Kindergarten", "Pre-Primary", "Montessori", "Primary"];
+
+export type SchoolCategoryId = "science" | "management" | "secondary" | "early";
+
+export type SchoolCategory = {
+  id: SchoolCategoryId;
+  title: string;
+  pill: string;
+  href: string;
+  metric: "streams" | "stages";
+  /** Every eligible school record that belongs to this category. */
+  total: number;
+  schools: SchoolRecommendation[];
+};
+
+const SUGGESTED_SCHOOL_GROUPS: {
+  id: SchoolCategoryId;
+  title: string;
+  pill: string;
+  href: string;
+  metric: "streams" | "stages";
+  test: (school: SchoolRecommendation) => boolean;
+}[] = [
+  {
+    id: "science",
+    title: "Suggested Schools for +2 Science",
+    pill: "+2",
+    href: "/schools?stage=Higher%20Secondary&q=Science",
+    metric: "streams",
+    test: (school) => school.stages.includes("Higher Secondary") && school.streams.includes("Science"),
+  },
+  {
+    id: "management",
+    title: "Suggested Schools for +2 Management",
+    pill: "+2",
+    href: "/schools?stage=Higher%20Secondary&q=Management",
+    metric: "streams",
+    test: (school) => school.stages.includes("Higher Secondary") && school.streams.includes("Management"),
+  },
+  {
+    id: "secondary",
+    title: "Suggested Secondary Schools",
+    pill: "Secondary",
+    href: "/schools?stage=Secondary",
+    metric: "stages",
+    test: (school) => school.stages.includes("Secondary"),
+  },
+  {
+    id: "early",
+    title: "Suggested Early Childhood and Primary Schools",
+    pill: "Early years",
+    href: "/early-childhood",
+    metric: "stages",
+    test: (school) => school.stages.some((stage) => EARLY_CHILDHOOD_STAGES.includes(stage)),
+  },
+];
+
+/**
+ * Groups school records into the four suggested-school categories and returns the remaining
+ * schools for "Schools Worth a Closer Look". A school qualifies for a category only when its
+ * record lists that stage or stream, and it is shown once: the category with the fewest
+ * remaining candidates picks next, and schools that fit fewer categories are placed first.
+ */
+export function schoolRecommendations(
+  perCategory = 4,
+  closerLimit = 8,
+): { categories: SchoolCategory[]; closer: SchoolRecommendation[] } {
+  const seen = new Set<string>();
+  const schools: SchoolRecommendation[] = store.institutions
+    .filter((i) => i.levels.includes("School") && !i.levels.includes("College") && isRecommendationEligible(i, "School"))
+    .filter((i) => {
+      if (seen.has(i.slug)) return false;
+      seen.add(i.slug);
+      return true;
+    })
+    .map(
+      (i): SchoolRecommendation => ({
+        ...i,
+        href: `/schools/${i.slug}`,
+        logo: resolveInstitutionLogo(i.slug, i.logo),
+        streams: [
+          ...new Set(
+            (Array.isArray(i.streams) ? i.streams : [])
+              .map((stream) => String(typeof stream === "string" ? stream : (stream as { title?: unknown })?.title ?? "").trim())
+              .filter(Boolean),
+          ),
+        ],
+        stages: [...new Set(i.schoolCategories ?? [])],
+      }),
+    )
+    .sort((a, b) => cmpNum(a.orderNo, b.orderNo) || cmpStr(a.name, b.name));
+
+  const fitsCount = new Map<number, number>();
+  for (const school of schools) {
+    fitsCount.set(school.id, SUGGESTED_SCHOOL_GROUPS.filter((group) => group.test(school)).length);
+  }
+  const assigned = new Set<number>();
+  const picked = new Map<SchoolCategoryId, SchoolRecommendation[]>(SUGGESTED_SCHOOL_GROUPS.map((group) => [group.id, []]));
+  const districts = new Map<SchoolCategoryId, Set<string>>(SUGGESTED_SCHOOL_GROUPS.map((group) => [group.id, new Set<string>()]));
+  const districtKey = (school: SchoolRecommendation) => (school.district ?? "").trim().toLowerCase();
+
+  for (;;) {
+    let target: (typeof SUGGESTED_SCHOOL_GROUPS)[number] | null = null;
+    let fewest = Number.POSITIVE_INFINITY;
+    for (const group of SUGGESTED_SCHOOL_GROUPS) {
+      if (picked.get(group.id)!.length >= perCategory) continue;
+      const remaining = schools.filter((school) => !assigned.has(school.id) && group.test(school)).length;
+      if (remaining > 0 && remaining < fewest) {
+        fewest = remaining;
+        target = group;
+      }
+    }
+    if (!target) break;
+    const group = target;
+    const used = districts.get(group.id)!;
+    const next = schools
+      .filter((school) => !assigned.has(school.id) && group.test(school))
+      .sort(
+        (a, b) =>
+          (fitsCount.get(a.id) ?? 0) - (fitsCount.get(b.id) ?? 0) ||
+          Number(Boolean(districtKey(a) && used.has(districtKey(a)))) - Number(Boolean(districtKey(b) && used.has(districtKey(b)))) ||
+          cmpNum(a.orderNo, b.orderNo) ||
+          cmpStr(a.name, b.name),
+      )[0];
+    if (!next) break;
+    assigned.add(next.id);
+    picked.get(group.id)!.push(next);
+    if (districtKey(next)) used.add(districtKey(next));
+  }
+
+  const byName = (a: SchoolRecommendation, b: SchoolRecommendation) => cmpStr(a.name, b.name);
+  const categories: SchoolCategory[] = SUGGESTED_SCHOOL_GROUPS.map((group) => ({
+    id: group.id,
+    title: group.title,
+    pill: group.pill,
+    href: group.href,
+    metric: group.metric,
+    total: schools.filter((school) => group.test(school)).length,
+    schools: [...picked.get(group.id)!].sort(byName),
+  }));
+
+  // Schools not placed in a category fill "Schools Worth a Closer Look"; districts are spread
+  // before the list is trimmed to its limit.
+  const spread: SchoolRecommendation[] = [];
+  const others: SchoolRecommendation[] = [];
+  const seenDistricts = new Set<string>();
+  for (const school of schools.filter((row) => !assigned.has(row.id))) {
+    const key = districtKey(school);
+    if (key && !seenDistricts.has(key)) {
+      seenDistricts.add(key);
+      spread.push(school);
+    } else {
+      others.push(school);
+    }
+  }
+  const closer = [...spread, ...others].slice(0, Math.max(0, closerLimit)).sort(byName);
+  return { categories, closer };
+}
+
 export type InstitutionFilters = {
   q?: string;
   page?: number;
@@ -277,8 +454,20 @@ export function getInstitutionScore(entityId: number, entityType: "institution" 
   );
 }
 
-export function getInstitution(slug: string) {
-  const inst = store.institutions.find((i) => i.slug === slug);
+function profileExtras(slug: string) {
+  const listing = loadData().listings.find((row) => row.slug === slug);
+  return {
+    bannerImage: listing?.bannerImage ?? null,
+    bannerAlt: listing?.bannerAlt ?? null,
+    accreditation: listing?.accreditation ?? null,
+    socialFacebook: listing?.socialFacebook ?? null,
+    socialInstagram: listing?.socialInstagram ?? null,
+    socialLinkedin: listing?.socialLinkedin ?? null,
+  };
+}
+
+export function getInstitution(slug: string, level?: "College" | "School") {
+  const inst = store.institutions.find((i) => i.slug === slug && (!level || i.levels.includes(level)));
   if (!inst) return null;
 
   const degIds = new Set(
@@ -296,19 +485,19 @@ export function getInstitution(slug: string) {
     .filter((u) => uniIds.has(u.id))
     .map((u) => ({ id: u.id, fullname: u.fullname, slug: u.slug, logo: u.logo }));
 
-  const primaryLevel = inst.levels.includes("College") ? "College" : inst.levels[0];
+  const primaryLevel = level ?? (inst.levels.includes("College") ? "College" : inst.levels[0]);
   const related = store.institutions
     .filter(
       (other) =>
         other.id !== inst.id &&
-        other.verificationStatus !== "sample" &&
+        isRecommendationEligible(other) &&
         (!primaryLevel || other.levels.includes(primaryLevel)) &&
         (!inst.district || other.district === inst.district),
     )
     .sort((a, b) => cmpNum(a.orderNo, b.orderNo) || cmpStr(a.name, b.name))
     .slice(0, 4);
 
-  return { ...inst, degrees, universities, related };
+  return { ...inst, degrees, universities, related, ...profileExtras(slug) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -343,7 +532,7 @@ export function getUniversity(slug: string) {
     store.institutionUniversities.filter((l) => l.universityId === uni.id).map((l) => l.institutionId),
   );
   const colleges = store.institutions
-    .filter((i) => instIds.has(i.id))
+    .filter((i) => instIds.has(i.id) && isRecommendationEligible(i, "College"))
     .map((i) => ({
       id: i.id,
       name: i.name,
@@ -355,7 +544,7 @@ export function getUniversity(slug: string) {
       isVerified: i.isVerified,
     }))
     .sort((a, b) => cmpStr(a.name, b.name));
-  return { ...uni, colleges };
+  return { ...uni, colleges, ...profileExtras(slug) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -376,10 +565,15 @@ export function listDegrees(f: { q?: string; page?: number; discipline?: number;
   return paginate(filtered, f.page);
 }
 
-/** Number of colleges offering each degree — used for directory copy. */
+/** Number of colleges offering each degree : used for directory copy. */
 export function degreeCollegeCounts(): Record<number, number> {
   const map: Record<number, number> = {};
+  const collegeIds = new Set(store.institutions.filter((i) => isRecommendationEligible(i, "College")).map((i) => i.id));
+  const seen = new Set<string>();
   for (const r of store.institutionDegrees) {
+    const key = `${r.institutionId}:${r.degreeId}`;
+    if (!collegeIds.has(r.institutionId) || seen.has(key)) continue;
+    seen.add(key);
     map[r.degreeId] = (map[r.degreeId] ?? 0) + 1;
   }
   return map;
@@ -393,7 +587,7 @@ export function getDegree(slug: string) {
     store.institutionDegrees.filter((l) => l.degreeId === degree.id).map((l) => l.institutionId),
   );
   const colleges = store.institutions
-    .filter((i) => instIds.has(i.id))
+    .filter((i) => instIds.has(i.id) && isRecommendationEligible(i, "College"))
     .map((i) => ({
       id: i.id,
       name: i.name,
@@ -468,7 +662,7 @@ export function getDiscipline(slug: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Programs                                                             */
+/* Programmes                                                             */
 /* ------------------------------------------------------------------ */
 export function listPrograms(f: { q?: string; page?: number } = {}) {
   const filtered = store.programs
@@ -659,7 +853,7 @@ export function getMaterialTree(q?: string): MaterialNode[] {
 /* ------------------------------------------------------------------ */
 export function getHomeData() {
   const topPicks = store.institutions
-    .filter((i) => i.levels.includes("College") && i.verificationStatus !== "sample")
+    .filter((i) => isRecommendationEligible(i, "College"))
     .sort((a, b) => cmpNum(a.orderNo, b.orderNo) || cmpStr(a.name, b.name))
     .slice(0, 6);
   const degrees = [...store.degrees]
@@ -807,7 +1001,7 @@ export const DEFAULT_FEATURED_COURSES = [
   "Bachelor of Science in Computer Science and Information Technology",
   "Bachelor of Business Administration",
   "Bachelor of Computer Applications",
-  "Bachelors of Hotel Management",
+  "Bachelor of Hotel Management",
   "Master of Business Administration",
 ];
 
@@ -861,7 +1055,7 @@ export function topCoursesByScore(limit = 4) {
       .filter((l) => l.degreeId === deg.id)
       .map((l) => instById.get(l.institutionId))
       .filter((i): i is (typeof store.institutions)[number] => i !== undefined)
-      .filter((i) => i.verificationStatus !== "sample");
+      .filter((i) => isRecommendationEligible(i, "College"));
     if (links.length === 0) continue;
 
     const scored = links.map((inst) => ({
@@ -926,103 +1120,90 @@ export function topCollegesByCourse(options?: {
   maxCourses?: number;
   collegesPerCourse?: number;
 }): CourseGroup[] {
-  const targets =
-    options?.courses && options.courses.length > 0 ? options.courses : DEFAULT_FEATURED_COURSES;
+  const targets = options?.courses?.length ? options.courses : DEFAULT_FEATURED_COURSES;
   const maxCourses = Math.max(1, Math.min(12, options?.maxCourses ?? 6));
-  const perCourse = Math.max(1, Math.min(6, options?.collegesPerCourse ?? 3));
-
-  const byTitle = new Map(store.degrees.map((d) => [d.title, d]));
-  const ordered = targets
-    .map((t) => byTitle.get(t))
-    .filter((d): d is NonNullable<typeof d> => Boolean(d));
-
+  const perCourse = Math.max(1, Math.min(6, options?.collegesPerCourse ?? 5));
+  const resolveDegree = (target: string) => store.degrees.find((d) =>
+    String(d.id) === target || d.slug === target || d.shortName === target ||
+    d.title.toLowerCase().replace(/^bachelors\b/, "bachelor") === target.toLowerCase().replace(/^bachelors\b/, "bachelor"),
+  );
+  const ordered = [...new Map(targets.map(resolveDegree).filter((d): d is NonNullable<typeof d> => Boolean(d)).map((d) => [d.id, d])).values()].slice(0, maxCourses);
   const instById = new Map(store.institutions.map((i) => [i.id, i]));
   const uniById = new Map(store.universities.map((u) => [u.id, u]));
   const degCounts = degreeCountMap();
-  const verifiedMap = new Map(
-    store.institutionScores
-      .filter((r) => r.entityType === "institution")
-      .map((r) => [r.entityId, r]),
-  );
-
+  const verifiedMap = new Map(store.institutionScores.filter((r) => r.entityType === "institution").map((r) => [r.entityId, r]));
   const uniMap = new Map<number, string[]>();
   for (const link of store.institutionUniversities) {
-    const u = uniById.get(link.universityId);
-    if (!u) continue;
+    const uni = uniById.get(link.universityId);
+    if (!uni) continue;
     const list = uniMap.get(link.institutionId) ?? [];
-    list.push(u.fullname);
+    if (!list.includes(uni.fullname)) list.push(uni.fullname);
     uniMap.set(link.institutionId, list);
   }
+  const candidates = ordered.map((degree) => {
+    const seen = new Set<number>();
+    const rows = store.institutionDegrees.filter((link) => link.degreeId === degree.id)
+      .map((link) => instById.get(link.institutionId))
+      .filter((inst): inst is (typeof store.institutions)[number] => Boolean(inst) && isRecommendationEligible(inst!, "College"))
+      .filter((inst) => { if (seen.has(inst.id)) return false; seen.add(inst.id); return true; })
+      .map((inst) => {
+        const universities = uniMap.get(inst.id) ?? [];
+        const v = verifiedMap.get(inst.id);
+        const isScoreVerified = Boolean(v && v.overallScore !== null && v.verifiedCriteriaCount > 0);
+        return {
+          inst,
+          score: isScoreVerified ? v!.overallScore as number : saraScore({
+            degreeCount: degCounts.get(inst.id) ?? 0, universityCount: universities.length,
+            feeCount: feeFacts(inst.programs), facilityCount: Array.isArray(inst.facilities) ? inst.facilities.length : 0,
+            hasContact: Boolean(inst.websiteUrl) || (Array.isArray(inst.contacts) && inst.contacts.length > 0),
+            locationParts: locationParts(inst),
+          }),
+          isScoreVerified,
+          degreesOffered: degCounts.get(inst.id) ?? 0,
+          affiliation: universities[0]?.match(/\(([^)]+)\)/)?.[1] ?? universities[0] ?? null,
+        };
+      }).sort((a, b) => Number(b.isScoreVerified) - Number(a.isScoreVerified) || b.score - a.score || cmpStr(a.inst.name, b.inst.name));
+    return { degree, rows };
+  }).filter((group) => group.rows.length > 0);
 
-  const groups: CourseGroup[] = [];
-  for (const deg of ordered) {
-    if (groups.length >= maxCourses) break;
-    const seenInst = new Set<number>();
-    const linked = store.institutionDegrees
-      .filter((l) => l.degreeId === deg.id)
-      .map((l) => instById.get(l.institutionId))
-      .filter((i): i is (typeof store.institutions)[number] => i !== undefined)
-      .filter((i) => i.verificationStatus !== "sample")
-      .filter((i) => {
-        if (seenInst.has(i.id)) return false;
-        seenInst.add(i.id);
+  // Maximum matching across course slots: prefer distinct colleges, then preserve score order.
+  // Scarce courses are allocated first; unmatched slots reuse a real linked college only if necessary.
+  type Slot = { key: string; degreeId: number; candidates: (typeof candidates)[number]["rows"] };
+  const slots: Slot[] = [...candidates].sort((a, b) => a.rows.length - b.rows.length || ordered.findIndex((d) => d.id === a.degree.id) - ordered.findIndex((d) => d.id === b.degree.id))
+    .flatMap((group) => Array.from({ length: Math.min(perCourse, group.rows.length) }, (_, index) => ({ key: `${group.degree.id}:${index}`, degreeId: group.degree.id, candidates: group.rows })));
+  const assigned = new Map<string, number>();
+  const owner = new Map<number, string>();
+  const augment = (slot: Slot, visited: Set<number>): boolean => {
+    for (const candidate of slot.candidates) {
+      const id = candidate.inst.id;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const current = owner.get(id);
+      if (!current || augment(slots.find((s) => s.key === current)!, visited)) {
+        owner.set(id, slot.key);
+        assigned.set(slot.key, id);
         return true;
-      });
-    if (linked.length === 0) continue;
-
-    const scored = linked.map((inst) => {
-      const unis = uniMap.get(inst.id) ?? [];
-      const profileScore = saraScore({
-        degreeCount: degCounts.get(inst.id) ?? 0,
-        universityCount: unis.length,
-        feeCount: feeFacts(inst.programs),
-        facilityCount: Array.isArray(inst.facilities) ? inst.facilities.length : 0,
-        hasContact: Boolean(inst.websiteUrl) || (Array.isArray(inst.contacts) && inst.contacts.length > 0),
-        locationParts: locationParts(inst),
-      });
-      const v = verifiedMap.get(inst.id);
-      const hasVerified = Boolean(v && v.overallScore !== null && v.verifiedCriteriaCount > 0);
-      const firstUni = unis[0] ?? null;
-      const uniShort = firstUni?.match(/\(([^)]+)\)/)?.[1] ?? firstUni;
-      return {
-        inst,
-        score: hasVerified ? (v!.overallScore as number) : profileScore,
-        isScoreVerified: hasVerified,
-        degreesOffered: degCounts.get(inst.id) ?? 0,
-        affiliation: uniShort ?? null,
-      };
-    });
-
-    scored.sort(
-      (a, b) =>
-        Number(b.isScoreVerified) - Number(a.isScoreVerified) ||
-        b.score - a.score ||
-        cmpStr(a.inst.name, b.inst.name),
-    );
-
-    groups.push({
-      id: deg.id,
-      title: deg.title,
-      shortName: deg.shortName,
-      slug: deg.slug,
-      totalColleges: linked.length,
-      colleges: scored.slice(0, perCourse).map((x) => ({
-        id: x.inst.id,
-        name: x.inst.name,
-        slug: x.inst.slug,
-        href: `${x.inst.levels.includes("School") && !x.inst.levels.includes("College") ? "/schools" : "/colleges"}/${x.inst.slug}`,
-        city: x.inst.city,
-        district: x.inst.district,
-        instituteType: x.inst.instituteType,
-        logo: resolveInstitutionLogo(x.inst.slug, x.inst.logo),
-        score: x.score,
-        isScoreVerified: x.isScoreVerified,
-        degreesOffered: x.degreesOffered,
-        affiliation: x.affiliation,
+      }
+    }
+    return false;
+  };
+  for (const slot of slots) augment(slot, new Set<number>());
+  return candidates.map(({ degree, rows }) => {
+    const chosen = rows.filter((row) => slots.some((slot) => slot.degreeId === degree.id && assigned.get(slot.key) === row.inst.id));
+    for (const row of rows) {
+      if (chosen.length >= perCourse) break;
+      if (!chosen.some((x) => x.inst.id === row.inst.id)) chosen.push(row);
+    }
+    return {
+      id: degree.id, title: degree.title, shortName: degree.shortName, slug: degree.slug, totalColleges: rows.length,
+      colleges: chosen.slice(0, perCourse).sort((a, b) => Number(b.isScoreVerified) - Number(a.isScoreVerified) || b.score - a.score || cmpStr(a.inst.name, b.inst.name)).map((x) => ({
+        id: x.inst.id, name: x.inst.name, slug: x.inst.slug, href: `/colleges/${x.inst.slug}`,
+        city: x.inst.city, district: x.inst.district, instituteType: x.inst.instituteType,
+        logo: resolveInstitutionLogo(x.inst.slug, x.inst.logo), score: x.score, isScoreVerified: x.isScoreVerified,
+        degreesOffered: x.degreesOffered, affiliation: x.affiliation,
       })),
-    });
-  }
-  return groups;
+    };
+  });
 }
 
 /** Name, resolved local logo and link for the college slideshow. */
@@ -1041,7 +1222,7 @@ export function collegeMarks(limit = 200) {
 /** Colleges ordered by verified score (when present) then transparent profile score (for /suggested-colleges). */
 export function collegesByScore(limit = 48, f: InstitutionFilters = {}) {
   const rows = filterInstitutions(store.institutions, "College", f).filter(
-    (i) => i.verificationStatus !== "sample",
+    (i) => isRecommendationEligible(i, "College"),
   );
   if (rows.length === 0) return { items: [], total: 0, page: 1, pages: 1 };
   const degCounts = degreeCountMap();
@@ -1081,7 +1262,7 @@ export function collegesByScore(limit = 48, f: InstitutionFilters = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 4 — 7-criterion objective institutional scores                 */
+/* Phase 4 : 7-criterion objective institutional scores                 */
 /* ------------------------------------------------------------------ */
 export function getScoreRow(entityId: number, entityType: "institution" | "university" = "institution") {
   return (
@@ -1105,7 +1286,7 @@ export function getScoreMap(
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — Study notes                                                */
+/* Phase 5 : Study notes                                                */
 /* ------------------------------------------------------------------ */
 export const NOTE_TYPES: Record<string, string> = {
   subject_note: "Subject note",
@@ -1203,7 +1384,7 @@ export function noteFacets() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — Past & model exam papers                                   */
+/* Phase 5 : Past & model exam papers                                   */
 /* ------------------------------------------------------------------ */
 export const PAPER_KINDS: Record<string, string> = {
   past_paper: "Past examination paper",
@@ -1267,7 +1448,7 @@ export function paperFacets() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — Early childhood & school categories                        */
+/* Phase 5 : Early childhood & school categories                        */
 /* ------------------------------------------------------------------ */
 export const SCHOOL_CATEGORIES = [
   { value: "Playgroup", label: "Playgroup", ages: "1.5–3 years", description: "First structured play, motor skills, routines and gentle socialisation with trained carers." },
@@ -1311,7 +1492,7 @@ export function listEarlyChildhoodInstitutions(
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — Custom CMS pages                                           */
+/* Phase 5 : Custom CMS pages                                           */
 /* ------------------------------------------------------------------ */
 export function getCmsPage(slug: string) {
   return store.cmsPages.find((p) => p.slug === slug && p.status === "published") ?? null;
@@ -1325,7 +1506,7 @@ export function listCmsPages(limit = 100) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — Enhanced federated search with facets                      */
+/* Phase 5 : Enhanced federated search with facets                      */
 /* ------------------------------------------------------------------ */
 export type SearchFacets = {
   type?: string;
@@ -1596,7 +1777,7 @@ export function searchFilterOptions() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Phase 5 — resources linked to an institution profile                 */
+/* Phase 5 : resources linked to an institution profile                 */
 /* ------------------------------------------------------------------ */
 export function institutionStudyResources(institutionId: number) {
   const notes = store.studyNotes

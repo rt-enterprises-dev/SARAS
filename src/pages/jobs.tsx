@@ -183,7 +183,7 @@ export default function JobsPage() {
               <p className="text-[14px] font-semibold text-[#16181d]">Before you apply</p>
               <ul className="mt-2.5 space-y-1.5 text-[13px] text-[#6e7178]">
                 <li>• Keep a one-page CV and a portfolio or project link ready</li>
-                <li>• Note the deadline — most close within 2–4 weeks</li>
+                <li>• Note the deadline: most close within 2–4 weeks</li>
                 <li>• Mention your program, semester and availability clearly</li>
               </ul>
             </div>

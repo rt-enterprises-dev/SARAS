@@ -13,6 +13,7 @@ import {
   VERIFICATION_LABEL,
   addConsultancyRepresentation,
   addDocument,
+  bulkSetListingStatus,
   emptyConsultancyEvidence,
   listListings,
   listingIsVerified,
@@ -86,6 +87,10 @@ type Form = {
   mapUrl: string;
   logo: string | null;
   image: string | null;
+  bannerImage: string | null;
+  gallery: GalleryImage[];
+  logoSize: "small" | "medium" | "large";
+  logoPosition: "bottom-left" | "top-left";
   description: string;
   courses: string;
   admissions: string;
@@ -95,9 +100,9 @@ type Form = {
   status: Listing["status"];
 };
 
-function toForm(l?: Listing): Form {
+function toForm(l?: Listing, initialKind: OrgKind = "college"): Form {
   return {
-    kind: l?.kind ?? "college",
+    kind: l?.kind ?? initialKind,
     name: l?.name ?? "",
     slug: "",
     category: l?.category ?? "",
@@ -114,6 +119,10 @@ function toForm(l?: Listing): Form {
     mapUrl: l?.mapUrl ?? "",
     logo: l?.logo ?? null,
     image: l?.image ?? null,
+    bannerImage: l?.bannerImage ?? null,
+    gallery: l?.gallery ?? [],
+    logoSize: l?.logoSize ?? "large",
+    logoPosition: l?.logoPosition ?? "bottom-left",
     description: l?.description ?? "",
     courses: l?.courses.map((c) => [c.name, c.duration, c.fee].join(" | ")).join("\n") ?? "",
     admissions: l?.admissions ?? "",
@@ -143,6 +152,8 @@ export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
   const [kind, setKind] = useState<string>(kindFilter ?? "");
   const [verif, setVerif] = useState("");
   const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkMsg, setBulkMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const rows = listListings();
 
   const counts = useMemo(() => {
@@ -217,24 +228,93 @@ export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
             ]}
           />
         </div>
+        {bulkMsg && <div className="mb-4"><Notice kind={bulkMsg.kind}>{bulkMsg.text}</Notice></div>}
+        {selected.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-black/[0.08] bg-[#f5f4f0] px-4 py-2.5 text-[13px]">
+            <span className="font-medium text-[#16181d]">{selected.length} selected</span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const r = bulkSetListingStatus(selected, "published");
+                  if (r.ok) { setBulkMsg({ kind: "success", text: `Published ${selected.length} record(s).` }); setSelected([]); }
+                  else setBulkMsg({ kind: "error", text: r.error ?? "Bulk update failed." });
+                }}
+              >
+                Publish selected
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const r = bulkSetListingStatus(selected, "draft");
+                  if (r.ok) { setBulkMsg({ kind: "success", text: `Moved ${selected.length} record(s) to draft.` }); setSelected([]); }
+                  else setBulkMsg({ kind: "error", text: r.error ?? "Bulk update failed." });
+                }}
+              >
+                Move to draft
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (!window.confirm(`Archive ${selected.length} selected organization(s)?`)) return;
+                  const r = bulkSetListingStatus(selected, "archived");
+                  if (r.ok) { setBulkMsg({ kind: "success", text: `Archived ${selected.length} record(s).` }); setSelected([]); }
+                  else setBulkMsg({ kind: "error", text: r.error ?? "Bulk update failed." });
+                }}
+              >
+                Archive selected
+              </Button>
+              <button type="button" onClick={() => setSelected([])} className="px-2 text-[12px] text-[#6e7178] hover:underline">Clear</button>
+            </div>
+          </div>
+        )}
         {rows.length === 0 ? (
           <Empty title="No organizations yet" text="Create the first organization profile. Only information you have checked should be published." />
         ) : filtered.length === 0 ? (
           <Empty title="No matching organizations" text="Change the search or filters." />
         ) : (
-          <Table head={["Name", "Type", "District", "Verification", "Status", "Featured", ""]}>
+          <Table
+            head={[
+              <input
+                key="all"
+                type="checkbox"
+                aria-label="Select all organizations"
+                checked={filtered.length > 0 && filtered.every((l) => selected.includes(l.id))}
+                onChange={(e) => setSelected(e.target.checked ? filtered.map((l) => l.id) : [])}
+                className="accent-[#1f3a93]"
+              />,
+              "Name",
+              "Type",
+              "District",
+              "Verification",
+              "Status",
+              "Featured",
+              "",
+            ]}
+          >
             {filtered.map((l) => (
               <tr key={l.id}>
+                <td className="px-2 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${l.name}`}
+                    checked={selected.includes(l.id)}
+                    onChange={(e) =>
+                      setSelected((prev) => (e.target.checked ? [...prev, l.id] : prev.filter((id) => id !== l.id)))
+                    }
+                    className="accent-[#1f3a93]"
+                  />
+                </td>
                 <td className="px-2 py-3 font-medium">{l.name}</td>
                 <td className="px-2 py-3 text-[#424245]">{ORG_KINDS[l.kind]}</td>
-                <td className="px-2 py-3 text-[#424245]">{l.district || "—"}</td>
+                <td className="px-2 py-3 text-[#424245]">{l.district || "Not listed"}</td>
                 <td className="px-2 py-3">
                   <Pill tone={VERIFY_TONE[l.verification.status]}>{VERIFICATION_LABEL[l.verification.status]}</Pill>
                 </td>
                 <td className="px-2 py-3">
                   <Pill tone={l.status === "published" ? "green" : l.status === "draft" ? "amber" : "gray"}>{l.status}</Pill>
                 </td>
-                <td className="px-2 py-3">{l.featured ? <Pill tone="blue">Featured</Pill> : <span className="text-[#86868b]">—</span>}</td>
+                <td className="px-2 py-3">{l.featured ? <Pill tone="blue">Featured</Pill> : <span className="text-[#86868b]">Not listed</span>}</td>
                 <td className="px-2 py-3 text-right">
                   <Link href={`/admin/organizations/${l.id}`} className="font-medium text-[#1f3a93] hover:underline">
                     Manage
@@ -249,9 +329,9 @@ export function OrgList({ kindFilter }: { kindFilter?: OrgKind }) {
   );
 }
 
-export function OrgForm({ listing }: { listing?: Listing }) {
+export function OrgForm({ listing, initialKind = "college" }: { listing?: Listing; initialKind?: OrgKind }) {
   const router = useRouter();
-  const [f, setF] = useState<Form>(() => toForm(listing));
+  const [f, setF] = useState<Form>(() => toForm(listing, initialKind));
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const categories = loadData().categories.org;
@@ -279,6 +359,10 @@ export function OrgForm({ listing }: { listing?: Listing }) {
       mapUrl: f.mapUrl.trim(),
       logo: f.logo,
       image: f.image,
+      bannerImage: f.bannerImage,
+      gallery: f.gallery,
+      logoSize: f.logoSize,
+      logoPosition: f.logoPosition,
       description: f.description.trim(),
       courses: parseCourses(f.courses),
       admissions: f.admissions.trim(),
@@ -358,11 +442,70 @@ export function OrgForm({ listing }: { listing?: Listing }) {
           <p className="mt-3 text-[12px] text-[#86868b]">Enter only contact details confirmed from the organization or its official website. Nothing is invented or filled automatically.</p>
         </Card>
 
-        <Card title="Media">
-          <div className="grid gap-6 md:grid-cols-2">
-            <ImageField label="Logo" value={f.logo} onChange={(v) => set("logo", v)} maxBytes={LIMITS.logoBytes} hint="Use only logos the organization is authorised to publish" />
-            <ImageField label="Campus or listing image" value={f.image} onChange={(v) => set("image", v)} />
+        <Card title="Profile header">
+          <p className="mb-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+            The institution name, the logo and the cover banner are edited separately. The logo is placed over the banner on the
+            public profile and never inside the banner image itself.
+          </p>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6e7178]">Institution name</p>
+              <p className="mt-2 text-[14px] font-medium text-[#16181d]">{f.name || "Add the institution name in Basic information above"}</p>
+              <p className="mt-1 text-[12px] text-[#6e7178]">Edit the name in Basic information. It is separate from the logo and cover photo.</p>
+            </div>
+            <div className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6e7178]">Logo</p>
+              <ImageField label="Institution logo" value={f.logo} onChange={(v) => set("logo", v)} maxBytes={LIMITS.logoBytes} hint="Use only logos the organization is authorised to publish" />
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Select
+                  label="Logo size"
+                  value={f.logoSize}
+                  onChange={(e) => set("logoSize", e.target.value as "small" | "medium" | "large")}
+                  options={[
+                    { value: "small", label: "Small (64 px)" },
+                    { value: "medium", label: "Medium (80 px)" },
+                    { value: "large", label: "Large (104 px)" },
+                  ]}
+                />
+                <Select
+                  label="Logo position"
+                  value={f.logoPosition}
+                  onChange={(e) => set("logoPosition", e.target.value as "bottom-left" | "top-left")}
+                  options={[
+                    { value: "bottom-left", label: "Overlapping the banner, bottom left" },
+                    { value: "top-left", label: "Inside the banner, top left" },
+                  ]}
+                />
+              </div>
+              <div className="mt-3">
+                <ProfileHeaderPreview
+                  name={f.name}
+                  logo={f.logo}
+                  bannerImage={f.bannerImage ?? f.image}
+                  logoSize={f.logoSize}
+                  logoPosition={f.logoPosition}
+                  kind={f.kind === "university" ? "university" : f.kind === "school" || f.kind === "preschool" ? "school" : "college"}
+                />
+              </div>
+              </div>
+            </div>
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            <div className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6e7178]">Cover banner</p>
+              <ImageField label="Wide campus photograph" value={f.bannerImage ?? null} onChange={(v) => set("bannerImage", v)} hint="Shown as a wide banner at the top of the public profile" />
+            </div>
+            <div className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6e7178]">Directory image</p>
+              <ImageField label="Campus or listing image" value={f.image} onChange={(v) => set("image", v)} hint="Used on directory cards and when no cover banner is set" />
+            </div>
           </div>
+        </Card>
+
+        <Card title="Photos & gallery">
+          <p className="mb-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+            Add campus, classroom, library or event photographs here. Save the profile to keep the changes, then use Preview to check the public gallery.
+          </p>
+          <GalleryManager photos={f.gallery} onChange={(gallery) => set("gallery", gallery)} maxPhotos={24} />
         </Card>
 
         <Card title="Description, courses, facilities and support">
@@ -395,6 +538,12 @@ export function OrgForm({ listing }: { listing?: Listing }) {
   );
 }
 
+import { PreviewFrame, sitePreviewUrl } from "@/components/admin/PreviewFrame";
+import { ProfileMediaEditor } from "@/components/admin/ProfileMediaEditor";
+import { GalleryManager } from "@/components/admin/GalleryManager";
+import { ProfileHeaderPreview } from "@/components/admin/ProfileHeaderPreview";
+import type { GalleryImage } from "@/lib/admin-types";
+
 export function OrgDetail({ id }: { id: string }) {
   useAdminSync();
   const router = useRouter();
@@ -402,6 +551,7 @@ export function OrgDetail({ id }: { id: string }) {
   const listing = data.listings.find((l) => l.id === id);
   const [tab, setTab] = useState("verification");
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   if (!listing) {
     return (
@@ -422,6 +572,7 @@ export function OrgDetail({ id }: { id: string }) {
     ...(listing.kind === "consultancy" ? [{ id: "consultancy", label: "Licence & representation" }] : []),
     ...(listing.kind === "college" || listing.kind === "school" || listing.kind === "preschool" || listing.kind === "university" ? [{ id: "score", label: "Objective score" }] : []),
     { id: "profile", label: "Profile" },
+    { id: "media", label: "Cover & gallery" },
   ];
 
   return (
@@ -431,6 +582,7 @@ export function OrgDetail({ id }: { id: string }) {
         description={`${ORG_KINDS[listing.kind]} · ${listing.district || "No district"}${listing.locality ? ` · ${listing.locality}` : ""}`}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setPreviewOpen(true)}>Preview</Button>
             <Button variant="secondary" onClick={() => router.push(`/admin/organizations/${id}/edit`)}>Edit profile</Button>
             <Link href="/admin/organizations" className="self-center text-[13px] font-medium text-[#1f3a93] hover:underline">← All</Link>
           </div>
@@ -468,21 +620,22 @@ export function OrgDetail({ id }: { id: string }) {
       {tab === "links" && <AcademicLinksPanel key={listing.id} listing={listing} onResult={notifyMsg} />}
       {tab === "consultancy" && <ConsultancyPanel key={listing.id} listing={listing} onResult={notifyMsg} />}
       {tab === "score" && <ObjectiveScorePanel key={listing.id} listing={listing} onResult={notifyMsg} />}
+      {tab === "media" && <ProfileMediaEditor listing={listing} onResult={notifyMsg} />}
       {tab === "profile" && (
         <Card>
           <dl className="grid gap-3 text-[13.5px] md:grid-cols-2">
             <Row k="Type" v={ORG_KINDS[listing.kind]} />
-            <Row k="Category" v={listing.category || "—"} />
-            <Row k="Ownership" v={listing.instituteType || "—"} />
-            <Row k="Established" v={listing.establishedYear ? String(listing.establishedYear) : "—"} />
-            <Row k="Province" v={listing.province || "—"} />
-            <Row k="District" v={listing.district || "—"} />
-            <Row k="Locality" v={listing.locality || "—"} />
-            <Row k="Address" v={listing.address || "—"} />
-            <Row k="Phones" v={listing.phones.join(", ") || "—"} />
-            <Row k="WhatsApp" v={listing.whatsapp || "—"} />
-            <Row k="Email" v={listing.email || "—"} />
-            <Row k="Website" v={listing.website || "—"} />
+            <Row k="Category" v={listing.category || "Not listed"} />
+            <Row k="Ownership" v={listing.instituteType || "Not listed"} />
+            <Row k="Established" v={listing.establishedYear ? String(listing.establishedYear) : "Not listed"} />
+            <Row k="Province" v={listing.province || "Not listed"} />
+            <Row k="District" v={listing.district || "Not listed"} />
+            <Row k="Locality" v={listing.locality || "Not listed"} />
+            <Row k="Address" v={listing.address || "Not listed"} />
+            <Row k="Phones" v={listing.phones.join(", ") || "Not listed"} />
+            <Row k="WhatsApp" v={listing.whatsapp || "Not listed"} />
+            <Row k="Email" v={listing.email || "Not listed"} />
+            <Row k="Website" v={listing.website || "Not listed"} />
             <Row k="Linked universities" v={String(listing.universityIds?.length ?? 0)} />
             <Row k="Linked degrees" v={String(listing.degreeIds?.length ?? 0)} />
             <Row k="Linked programmes" v={String(listing.programIds?.length ?? 0)} />
@@ -492,6 +645,9 @@ export function OrgDetail({ id }: { id: string }) {
             <Button variant="outline" onClick={() => router.push(`/admin/organizations/${id}/edit`)}>Edit profile</Button>
           </div>
         </Card>
+      )}
+      {previewOpen && (
+        <PreviewFrame title={`Profile preview: ${listing.name}`} src={sitePreviewUrl(`/preview/${listing.slug}`)} onClose={() => setPreviewOpen(false)} />
       )}
     </>
   );
@@ -629,7 +785,7 @@ function AcademicLinksPanel({ listing, onResult }: { listing: Listing; onResult:
             {data.degrees
               .filter((d) => !term || `${d.title} ${d.shortName}`.toLowerCase().includes(term))
               .map((d) => (
-                <Check key={d.id} label={d.shortName ? `${d.shortName} — ${d.title}` : d.title} checked={degIds.includes(d.id)} onChange={() => setDegIds((p) => toggle(p, d.id))} />
+                <Check key={d.id} label={d.shortName ? `${d.shortName}: ${d.title}` : d.title} checked={degIds.includes(d.id)} onChange={() => setDegIds((p) => toggle(p, d.id))} />
               ))}
           </div>
         </div>
@@ -639,7 +795,7 @@ function AcademicLinksPanel({ listing, onResult }: { listing: Listing; onResult:
             {data.programs
               .filter((p) => !term || `${p.title} ${p.code}`.toLowerCase().includes(term))
               .map((p) => (
-                <Check key={p.id} label={p.code ? `${p.code} — ${p.title}` : p.title} checked={progIds.includes(p.id)} onChange={() => setProgIds((prev) => toggle(prev, p.id))} />
+                <Check key={p.id} label={p.code ? `${p.code}: ${p.title}` : p.title} checked={progIds.includes(p.id)} onChange={() => setProgIds((prev) => toggle(prev, p.id))} />
               ))}
           </div>
         </div>
@@ -704,7 +860,7 @@ function ConsultancyPanel({ listing, onResult }: { listing: Listing; onResult: (
 
       <Card title="University representation claims">
         <p className="mb-4 text-[13px] leading-relaxed text-[#6e7178]">
-          Public pages display unverified claims explicitly as &ldquo;Consultancy-provided claim — unverified&rdquo;. Mark verified only after inspecting official university evidence.
+          Public pages display unverified claims explicitly as &ldquo;Consultancy-provided claim: unverified&rdquo;. Mark verified only after inspecting official university evidence.
         </p>
         <div className="grid gap-3 rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-4">
           <TextInput label="University name *" value={repUni} onChange={(e) => setRepUni(e.target.value)} />

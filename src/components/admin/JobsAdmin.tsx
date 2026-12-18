@@ -34,7 +34,7 @@ export function JobList() {
                   {j.isSample && <span className="ml-2"><Pill tone="blue">Sample</Pill></span>}
                   {j.sponsored && <span className="ml-2"><Pill tone="amber">Sponsored</Pill></span>}
                 </td>
-                <td className="px-2 py-3 text-[#424245]">{j.employerName || "—"}</td>
+                <td className="px-2 py-3 text-[#424245]">{j.employerName || "Not listed"}</td>
                 <td className="px-2 py-3 text-[#424245]">{j.jobType}</td>
                 <td className={`px-2 py-3 ${j.deadline && j.deadline < today ? "text-[#9b1c1c]" : "text-[#424245]"}`}>{fmtDate(j.deadline)}{j.deadline && j.deadline < today ? " (expired)" : ""}</td>
                 <td className="px-2 py-3"><Pill tone={j.review === "approved" ? "green" : j.review === "rejected" ? "red" : "amber"}>{j.review}</Pill></td>
@@ -181,10 +181,10 @@ export function JobDetail({ id }: { id: string }) {
         <dl className="grid gap-3 text-[13.5px] md:grid-cols-2">
           <div><dt className="text-[#6e7178]">Deadline</dt><dd className="font-medium">{fmtDate(job.deadline)}</dd></div>
           <div><dt className="text-[#6e7178]">Location</dt><dd className="font-medium">{job.district || "Anywhere / remote"}</dd></div>
-          <div><dt className="text-[#6e7178]">Stipend</dt><dd className="font-medium">{job.stipend || "—"}</dd></div>
-          <div><dt className="text-[#6e7178]">Experience</dt><dd className="font-medium">{job.experience || "—"}</dd></div>
-          <div><dt className="text-[#6e7178]">Application link</dt><dd className="font-medium break-all">{job.applyUrl || "—"}</dd></div>
-          <div><dt className="text-[#6e7178]">Application email</dt><dd className="font-medium">{job.applyEmail || "—"}</dd></div>
+          <div><dt className="text-[#6e7178]">Stipend</dt><dd className="font-medium">{job.stipend || "Not listed"}</dd></div>
+          <div><dt className="text-[#6e7178]">Experience</dt><dd className="font-medium">{job.experience || "Not listed"}</dd></div>
+          <div><dt className="text-[#6e7178]">Application link</dt><dd className="font-medium break-all">{job.applyUrl || "Not listed"}</dd></div>
+          <div><dt className="text-[#6e7178]">Application email</dt><dd className="font-medium">{job.applyEmail || "Not listed"}</dd></div>
         </dl>
         <p className="mt-4 whitespace-pre-line text-[14px] leading-relaxed text-[#424245]">{job.description}</p>
       </Card>

@@ -12,6 +12,8 @@ export type LandingSectionKey =
   | "stage_explorer"
   | "top_colleges_by_course"
   | "featured_colleges"
+  | "suggested_schools"
+  | "featured_schools"
   | "featured_universities"
   | "practice_prep"
   | "disciplines"
@@ -95,11 +97,11 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
   {
     key: "hero",
     label: "Hero Banner",
-    eyebrow: "Saras · Wisdom & Direction",
+    eyebrow: "SARAS · Wisdom & Direction",
     title: "Find the right college.",
     titleLine2: "Without the guesswork.",
     subtitle:
-      "Schools, colleges, universities, scholarships, and student jobs across Nepal — curated with clarity in one calm place.",
+      "Schools, colleges, universities, scholarships, and student jobs across Nepal, curated with clarity in one calm place.",
     primaryCtaLabel: "Browse colleges",
     primaryCtaHref: "/colleges",
     secondaryCtaLabel: "Take match quiz",
@@ -166,7 +168,7 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
     title: "Suggested Colleges by Course",
     titleLine2: "",
     subtitle:
-      "Explore colleges grouped by degree using transparent, explainable criteria — course availability, location, verification status and documented profile details. Not a paid ranking.",
+      "Explore colleges grouped by degree using transparent, explainable criteria: course availability, location, verification status and documented profile details. Not a paid ranking.",
     primaryCtaLabel: "See all suggested colleges",
     primaryCtaHref: "/suggested-colleges",
     secondaryCtaLabel: "Compare side by side",
@@ -178,7 +180,7 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
     config: {
       courses: DEFAULT_FEATURED_COURSES,
       maxCourses: 6,
-      collegesPerCourse: 3,
+      collegesPerCourse: 5,
       methodologyNote: SCORE_METHOD,
     },
   },
@@ -198,8 +200,35 @@ export const DEFAULT_LANDING_SECTIONS: LandingSectionData[] = [
     isVisible: true,
     sortOrder: 50,
     config: {
-      limit: 6,
+      limit: 8,
     },
+  },
+  {
+    key: "suggested_schools",
+    label: "Suggested Schools",
+    eyebrow: "School discovery",
+    title: "Suggested Schools",
+    titleLine2: "",
+    subtitle: "Suggestions grouped by stage and stream, from early childhood and primary classes to +2 Science and Management. Groupings follow the stages and streams listed on SARAS, not a paid ranking.",
+    primaryCtaLabel: "Browse all schools",
+    primaryCtaHref: "/schools",
+    secondaryCtaLabel: "Early childhood & schools",
+    secondaryCtaHref: "/early-childhood",
+    imageUrl: "", imageAlt: "", isVisible: true, sortOrder: 51,
+    config: { limit: 4 },
+  },
+  {
+    key: "featured_schools",
+    label: "Schools Worth a Closer Look",
+    eyebrow: "Selected schools",
+    title: "Schools Worth a Closer Look",
+    titleLine2: "",
+    subtitle: "Explore more school profiles, their locations and the stages and streams listed on SARAS.",
+    primaryCtaLabel: "Browse all schools",
+    primaryCtaHref: "/schools",
+    secondaryCtaLabel: "", secondaryCtaHref: "",
+    imageUrl: "", imageAlt: "", isVisible: true, sortOrder: 52,
+    config: { limit: 8 },
   },
   {
     key: "featured_universities",
@@ -375,12 +404,14 @@ function pickStr(value: string | null | undefined, fallback: string): string {
 
 /**
  * Loads all landing-page sections merged with defaults, sorted by `sortOrder`.
- * Never throws on an unseeded database — falls back cleanly to defaults.
+ * Never throws on an unseeded database : falls back cleanly to defaults.
  */
-export function getLandingSections(includeHidden = false): LandingSectionData[] {
-  const rows = [...store.landingSections].sort((a, b) => a.sortOrder - b.sortOrder);
+export function getLandingSections(includeHidden = false, includeDrafts = false): LandingSectionData[] {
+  const draftRows = includeDrafts ? store.landingSectionDrafts : [];
+  const rows = [...store.landingSections, ...draftRows].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const byKey = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) byKey.set(row.key, row);
   const merged: LandingSectionData[] = DEFAULT_LANDING_SECTIONS.map((def) => {
     const row = byKey.get(def.key);
     if (!row) return def;
@@ -409,7 +440,7 @@ export function getLandingSections(includeHidden = false): LandingSectionData[] 
 
 export function getHomeSeo(config: Record<string, string>) {
   const title =
-    config.seo_home_title?.trim() || "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal";
+    config.seo_home_title?.trim() || "SARAS: Schools, Colleges, Universities & Student Jobs in Nepal";
   const description =
     config.seo_home_description?.trim() ||
     "Compare colleges, schools, universities, degrees, scholarships, entrance exams and student jobs in Nepal. Find fees, affiliations, locations and objective institutional scores in one place.";

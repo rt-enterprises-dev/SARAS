@@ -1,8 +1,9 @@
 "use client";
 // Interactive SARAS Brand Identity & Logo Presentation sheet.
 // Lets stakeholders inspect the geometric construction grid, isolate each
-// Saraswati-inspired symbolic layer, switch canvas tones, test micro-scales,
-// and download standalone vector SVG production assets.
+// Saraswati-inspired symbolic layer, switch canvas tones and test micro-scales.
+// The emblem is presented for official identification only; brand files are
+// part of the website itself and are not offered for download.
 import { useState } from "react";
 import { SarasLockup, SarasMark, type SarasLayer } from "@/components/saras-logo";
 
@@ -34,7 +35,7 @@ const ANATOMY: {
     title: "Lotus Heart & Fountain-Pen Nib",
     sanskrit: "Lekhanī · Prajñā",
     meaning:
-      "The central petal doubles as a classic calligrapher's nib with an elliptical breather eye — honoring scholarship, writing, examinations, and independent thought.",
+      "The central petal doubles as a classic calligrapher's nib with an elliptical breather eye, honouring scholarship, writing, examinations, and independent thought.",
   },
   {
     id: "wings",
@@ -42,7 +43,7 @@ const ANATOMY: {
     title: "Sacred Lotus & Swan Wings",
     sanskrit: "Padma · Hamsa",
     meaning:
-      "Mirrored outer petals rise along a constant negative-space channel, echoing the wings of Saraswati's swan (Hamsa) — traditional emblem of discernment (viveka): separating signal from noise.",
+      "Mirrored outer petals rise along a constant negative-space channel, echoing the wings of Saraswati's swan (Hamsa), the traditional emblem of discernment (viveka): separating signal from noise.",
   },
   {
     id: "book",
@@ -50,7 +51,7 @@ const ANATOMY: {
     title: "The Open Book",
     sanskrit: "Pustaka",
     meaning:
-      "Two buoyant folio arcs cradle the emblem at the horizon — simultaneously resting lotus sepals over still water and the open pages of schools, universities, and lifelong learning.",
+      "Two buoyant folio arcs cradle the emblem at the horizon, simultaneously resting lotus sepals over still water and the open pages of schools, universities, and lifelong learning.",
   },
 ];
 
@@ -60,14 +61,6 @@ const PALETTE = [
   { name: "Warm Alabaster", hex: "#F5F4EF", role: "Alternating editorial paper band" },
   { name: "Pure Canvas", hex: "#FFFFFF", role: "Primary calm whitespace" },
   { name: "Clarity Blue", hex: "#1f3a93", role: "Interactive links & actions" },
-];
-
-const DOWNLOADS = [
-  { label: "Primary mark (SVG)", file: "/images/saras-mark.svg", name: "saras-mark.svg", tone: "dark" as const },
-  { label: "Light mark for dark UI (SVG)", file: "/images/saras-mark-light.svg", name: "saras-mark-light.svg", tone: "light" as const },
-  { label: "Monochrome mark (SVG)", file: "/images/saras-mark-mono.svg", name: "saras-mark-mono.svg", tone: "dark" as const },
-  { label: "Horizontal lockup (SVG)", file: "/images/saras-lockup.svg", name: "saras-lockup.svg", tone: "dark" as const },
-  { label: "Browser favicon (SVG)", file: "/favicon.svg", name: "saras-favicon.svg", tone: "light" as const },
 ];
 
 export function BrandShowcase() {
@@ -80,6 +73,28 @@ export function BrandShowcase() {
 
   return (
     <div className="space-y-16">
+      {/* Official brand statement */}
+      <div className="relative overflow-hidden rounded-[24px] bg-[#12151b] px-6 py-12 text-center text-white md:px-12">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-44"
+          style={{ background: "radial-gradient(60% 100% at 50% 0%, rgba(31, 58, 147, 0.35) 0%, transparent 100%)" }}
+        />
+        <div className="relative">
+          <div className="flex justify-center">
+            <SarasMark size={44} tone="light" />
+          </div>
+          <p className="font-display mx-auto mt-6 max-w-3xl text-[1.45rem] font-semibold leading-snug tracking-[-0.02em] md:text-[1.85rem]">
+            Inspired by Goddess Saraswati, SARAS connects students with schools, colleges, universities, scholarships, and career
+            opportunities through one trusted education platform.
+          </p>
+          <p className="mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-white/65">
+            From discovering the right educational institution to exploring academic programmes, scholarships, and career
+            opportunities, SARAS brings everything students need to shape their future into one accessible platform.
+          </p>
+        </div>
+      </div>
+
       {/* Interactive anatomy specimen */}
       <div className="grid items-stretch gap-8 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="flex flex-col gap-4">
@@ -162,7 +177,7 @@ export function BrandShowcase() {
                       <div>
                         <p className="text-[15px] font-semibold text-[#16181d]">
                           {item.title}{" "}
-                          <span className="ml-1 font-normal text-[#86868b]">— {item.sanskrit}</span>
+                          <span className="ml-1 font-normal text-[#86868b]">: {item.sanskrit}</span>
                         </p>
                         <p className="mt-1 text-[13px] leading-relaxed text-[#6e7178]">{item.meaning}</p>
                       </div>
@@ -188,11 +203,11 @@ export function BrandShowcase() {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="flex flex-col items-center justify-center rounded-[22px] border border-black/[0.07] bg-white p-12">
           <SarasLockup size="lg" tone="dark" />
-          <p className="mt-6 text-[12px] text-[#86868b]">Primary horizontal lockup — light surface</p>
+          <p className="mt-6 text-[12px] text-[#86868b]">Primary horizontal lockup: light surface</p>
         </div>
         <div className="flex flex-col items-center justify-center rounded-[22px] bg-[#14171d] p-12">
           <SarasLockup size="lg" tone="light" />
-          <p className="mt-6 text-[12px] text-white/50">Reversed horizontal lockup — dark surface</p>
+          <p className="mt-6 text-[12px] text-white/50">Reversed horizontal lockup: dark surface</p>
         </div>
       </div>
 
@@ -217,51 +232,82 @@ export function BrandShowcase() {
         </div>
       </div>
 
-      {/* Palette + vector downloads */}
+      {/* Brand colours */}
+      <div>
+        <p className="eyebrow">Brand colours</p>
+        <h3 className="font-display mt-1 text-[1.35rem] font-semibold tracking-[-0.02em] text-[#16181d]">The SARAS palette</h3>
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-[#6e7178]">
+          Calm whites and warm paper tones keep long reading comfortable, with deep ink for authority, clarity blue for actions,
+          and muted gold reserved for the wisdom accent in the emblem.
+        </p>
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {PALETTE.map((sw) => (
+            <li key={sw.hex} className="overflow-hidden rounded-[18px] border border-black/[0.07] bg-white">
+              <span className="block h-16 w-full border-b border-black/[0.06]" style={{ backgroundColor: sw.hex }} aria-hidden />
+              <div className="p-4">
+                <p className="text-[14px] font-semibold text-[#16181d]">{sw.name}</p>
+                <code className="mt-0.5 block text-[12px] text-[#424245]">{sw.hex}</code>
+                <p className="mt-1 text-[12px] leading-snug text-[#6e7178]">{sw.role}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
-          <p className="eyebrow">Color system</p>
-          <h3 className="font-display mt-1 text-[1.35rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-            Restrained &amp; academic
-          </h3>
-          <ul className="mt-5 divide-y divide-black/[0.06] overflow-hidden rounded-[18px] border border-black/[0.07] bg-white">
-            {PALETTE.map((sw) => (
-              <li key={sw.hex} className="flex items-center gap-4 px-5 py-3.5">
-                <span
-                  className="h-9 w-9 shrink-0 rounded-full ring-1 ring-black/10"
-                  style={{ backgroundColor: sw.hex }}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-semibold text-[#16181d]">{sw.name}</p>
-                  <p className="text-[12px] text-[#6e7178]">{sw.role}</p>
-                </div>
-                <code className="text-[12px] text-[#424245]">{sw.hex}</code>
-              </li>
-            ))}
-          </ul>
+          <p className="eyebrow">Typography</p>
+          <h3 className="font-display mt-1 text-[1.35rem] font-semibold tracking-[-0.02em] text-[#16181d]">System type, set with care</h3>
+          <div className="mt-5 divide-y divide-black/[0.06] overflow-hidden rounded-[18px] border border-black/[0.07] bg-white">
+            <div className="px-5 py-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#86868b]">Display and headings</p>
+              <p className="font-display mt-1.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#16181d]">
+                Wisdom, Education &amp; Career
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#86868b]">Body and interface text</p>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-[#424245]">
+                Clear, calm sentences help students compare institutions, programmes and fees without noise.
+              </p>
+            </div>
+            <p className="px-5 py-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+              SARAS uses the device system sans stack throughout, so headings stay crisp and body text remains comfortable on
+              every phone, tablet and computer.
+            </p>
+          </div>
         </div>
 
         <div>
-          <p className="eyebrow">Production files</p>
-          <h3 className="font-display mt-1 text-[1.35rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-            Download vector assets
-          </h3>
-          <ul className="mt-5 divide-y divide-black/[0.06] overflow-hidden rounded-[18px] border border-black/[0.07] bg-white">
-            {DOWNLOADS.map((d) => (
-              <li key={d.file} className="flex items-center justify-between gap-4 px-5 py-4">
-                <span className="text-[14px] font-medium text-[#16181d]">{d.label}</span>
-                <a
-                  href={d.file}
-                  download={d.name}
-                  className="rounded-full bg-[#f5f4f0] px-3.5 py-1.5 text-[12px] font-medium text-[#16181d] transition-colors hover:bg-[#16181d] hover:text-white"
-                >
-                  Download
-                </a>
-              </li>
-            ))}
-          </ul>
+          <p className="eyebrow">Approved usage</p>
+          <h3 className="font-display mt-1 text-[1.35rem] font-semibold tracking-[-0.02em] text-[#16181d]">Using the mark correctly</h3>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-[18px] border border-black/[0.07] bg-white p-5">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#1a7a45]">Please do</p>
+              <ul className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-[#424245]">
+                <li>Use the primary lockup on white or warm ivory surfaces.</li>
+                <li>Use the reversed lockup on dark backgrounds, as shown above.</li>
+                <li>Keep clear space around the emblem and keep its proportions unchanged.</li>
+                <li>Give the mark at least 16 px of height in digital use.</li>
+              </ul>
+            </div>
+            <div className="rounded-[18px] border border-black/[0.07] bg-white p-5">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#9b1c1c]">Please avoid</p>
+              <ul className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-[#424245]">
+                <li>Recolouring the emblem outside the SARAS palette, or adding gradients, shadows or outlines.</li>
+                <li>Stretching, squeezing, rotating or separating the emblem and wordmark.</li>
+                <li>Placing the mark over busy photography or low-contrast backgrounds.</li>
+                <li>Using the emblem for any service or product not operated by SARAS.</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
+
+      <p className="text-center text-[12px] leading-relaxed text-[#86868b]">
+        © SARAS Education Pvt. Ltd. The SARAS name and emblem are official brand assets of SARAS and may not be copied, downloaded
+        or reused without permission.
+      </p>
     </div>
   );
 }

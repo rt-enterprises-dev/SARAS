@@ -215,7 +215,7 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
             <div className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-8">
               <p className="eyebrow">Indicative check</p>
               <h2 className="font-display mt-1 text-[1.5rem] font-semibold tracking-[-0.025em] text-[#1d1d1f]">
-                Programs matching {numericGpa.toFixed(2)} GPA
+                Programmes matching {numericGpa.toFixed(2)} GPA
               </h2>
               <ul className="mt-5 divide-y divide-black/[0.06]">
                 {ELIGIBILITY.map((prog) => {
@@ -275,7 +275,7 @@ export function ToolsClient({ initialTab = "gpa", deadlines }: { initialTab?: st
 
               <div>
                 <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-[#424245]">Program length</span>
+                  <span className="text-[#424245]">Programme length</span>
                   <span className="font-semibold text-[#1d1d1f] tabular-nums">{years} years ({years * 2} semesters)</span>
                 </div>
                 <div className="mt-2.5 flex gap-2">

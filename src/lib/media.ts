@@ -1,6 +1,6 @@
 // Client-safe editorial image mappings for SARAS educational categories,
 // disciplines, and degrees. All paths point to locally hosted, rights-cleared
-// images under /public/images/ — never remote hotlinks.
+// images under /public/images/ : never remote hotlinks.
 import { imageSrc } from "@/lib/site";
 
 export const CATEGORY_IMAGES = {
@@ -155,5 +155,6 @@ export function institutionCover(
     return { src: own, alt: `${name} campus photograph`, illustrative: false };
   }
   const pool = COVER_POOLS[kind] ?? COVER_POOLS.college;
-  return { src: pool[hash(name) % pool.length], alt: COVER_ALT[kind], illustrative: true };
+  const picked = pool[hash(name) % pool.length];
+  return { src: imageSrc(picked) ?? picked, alt: COVER_ALT[kind], illustrative: true };
 }

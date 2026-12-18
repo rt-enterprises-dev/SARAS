@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-// Phase 5/6 — renderer for CMS page blocks authored in the admin page builder.
+// Phase 5/6 : renderer for CMS page blocks authored in the admin page builder.
 // Supports hero, rich_text, image_text, cards, faq, cta, table and divider.
 import Link from "@/shims/next-link";
 import type { CmsBlock } from "@/db/schema";

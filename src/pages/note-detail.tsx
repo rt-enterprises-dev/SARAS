@@ -16,7 +16,7 @@ export function generateMetadata({ params }: Props): Metadata {
   const { slug } = params;
   const note = getStudyNote(slug);
   if (!note) return { title: "Note not found" };
-  const description = note.metaDescription || note.summary || `${note.title} — study note on SARAS.`;
+  const description = note.metaDescription || note.summary || `${note.title}: study note on SARAS.`;
   const image = note.coverImage || "/images/edu-study-notes.jpg";
   return {
     title: note.title,

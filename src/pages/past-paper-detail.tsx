@@ -18,7 +18,7 @@ export function generateMetadata({ params }: Props): Metadata {
   if (!paper) return { title: "Paper not found" };
   const description =
     paper.metaDescription ||
-    `${PAPER_KINDS[paper.paperKind] ?? "Paper"} — ${paper.subject}, ${paper.examYear}${paper.boardOrBody ? ` (${paper.boardOrBody})` : ""}. Source and verification details on SARAS.`;
+    `${PAPER_KINDS[paper.paperKind] ?? "Paper"}: ${paper.subject}, ${paper.examYear}${paper.boardOrBody ? ` (${paper.boardOrBody})` : ""}. Source and verification details on SARAS.`;
   return {
     title: paper.title,
     description,
@@ -162,7 +162,7 @@ export default function PaperDetailPage({ params }: Props) {
             <li>
               <span className="font-medium text-[#424245]">Authenticity:</span>{" "}
               {paper.paperKind !== "past_paper"
-                ? "Original practice set — not a historical past examination paper"
+                ? "Original practice set: not a historical past examination paper"
                 : paper.authenticityVerified
                   ? `Verified${paper.verifiedAt ? ` on ${formatDate(paper.verifiedAt)}` : ""}`
                   : "Pending verification"}

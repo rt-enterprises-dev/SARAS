@@ -8,6 +8,9 @@ import { notFound } from "@/shims/next-navigation";
 import type { ReactNode } from "react";
 import { ShareButtons } from "@/components/client";
 import { InstitutionLogo } from "@/components/institution-logo";
+import { InstitutionGallery } from "@/components/institution-gallery";
+import { InstitutionBanner } from "@/components/institution-banner";
+import { ProfileAtAGlance, ProfileLinksCard, ProgrammeTable } from "@/components/institution-profile";
 import { ScoreBadge, ScorePanel } from "@/components/score-panel";
 import { toScoreView } from "@/lib/scoring";
 import { DetailActionBar } from "@/components/student-context";
@@ -80,7 +83,7 @@ function metaFor(
   switch (section) {
     case "colleges":
     case "schools": {
-      const x = getInstitution(slug);
+      const x = getInstitution(slug, section === "schools" ? "School" : "College");
       if (!x) return null;
       const summary = institutionSummary({
         name: x.name,
@@ -202,22 +205,51 @@ function Hero({
   subtitle,
   image,
   imageNote,
+  imageAlt,
   logo,
   logoKind,
   badges = [],
   children,
+  banner = false,
+  bannerNote,
+  logoSize = "large",
+  logoPosition = "bottom-left",
 }: {
   title: string;
   subtitle?: string | null;
   image?: string | null;
   imageNote?: string | null;
+  imageAlt?: string | null;
   logo?: string | null;
   logoKind?: InstitutionKind;
   badges?: string[];
   children?: ReactNode;
+  banner?: boolean;
+  bannerNote?: string | null;
+  logoSize?: "small" | "medium" | "large";
+  logoPosition?: "bottom-left" | "top-left";
 }) {
   const img = imageSrc(image);
   const showLogo = Boolean(logoKind || imageSrc(logo));
+  if (banner && img) {
+    return (
+      <InstitutionBanner
+        title={title}
+        subtitle={subtitle}
+        image={img}
+        imageAlt={imageAlt}
+        imageNote={bannerNote}
+        logo={logo}
+        logoKind={logoKind}
+        logoSize={logoSize}
+        logoPosition={logoPosition}
+        badges={badges}
+      >
+        {children}
+      </InstitutionBanner>
+    );
+  }
+
   return (
     <section className="border-b border-black/[0.07] bg-white">
       <div className="container pb-8 pt-8 md:pb-10 md:pt-10">
@@ -246,7 +278,7 @@ function Hero({
           <figure className="mt-7">
             <div className="overflow-hidden rounded-[18px] bg-[#f5f5f7]">
               <ScrollScale from={1.08} to={1} className="max-h-[380px]">
-                <img src={img} alt={imageNote ? `${title} — ${imageNote}` : title} className="max-h-[380px] w-full object-cover object-center" />
+                <img src={img} alt={imageNote ? `${title}: ${imageNote}` : title} className="max-h-[380px] w-full object-cover object-center" />
               </ScrollScale>
             </div>
             {imageNote && (
@@ -288,7 +320,7 @@ function Chip({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="chip"
+      className="chip !max-w-full !whitespace-normal break-words text-left"
     >
       {label}
     </Link>
@@ -313,7 +345,7 @@ function ExternalLink({ href, label }: { href: string; label: string }) {
 /* ------------------------------------------------------------------ */
 /* Colleges & schools                                                   */
 /* ------------------------------------------------------------------ */
-function InstitutionDetail({
+export function InstitutionDetail({
   inst,
   section,
   scoreRow,
@@ -354,9 +386,10 @@ function InstitutionDetail({
   const address = dedupeParts([inst.street, inst.city, inst.district]).join(", ") || "Address not listed yet";
   const sections = [
     { id: "overview", label: "Overview" },
-    { id: "programs", label: "Programs & Fees" },
+    { id: "programs", label: "Programmes & fees" },
     { id: "degrees", label: "Degrees" },
     { id: "facilities", label: "Facilities" },
+    ...(Array.isArray(inst.gallery) && inst.gallery.length > 0 ? [{ id: "gallery", label: "Photos & Gallery" }] : []),
     { id: "admissions", label: "Admissions" },
     { id: "score", label: "Objective Score" },
     { id: "fees", label: "Fees & Funding" },
@@ -367,8 +400,8 @@ function InstitutionDetail({
     { id: "contact", label: "Contact & Map" },
   ];
   const resolvedLogo = resolveInstitutionLogo(inst.slug, inst.logo);
-  const logoKind = inferInstitutionKind(inst.levels, inst.schoolCategories);
-  const cover = institutionCover(inst.name, logoKind, inst.featuredImg);
+  const logoKind = isSchool ? inferInstitutionKind(["School"], inst.schoolCategories) : "college";
+  const cover = institutionCover(inst.name, logoKind, inst.bannerImage ?? inst.featuredImg);
   const degreeTitlesAll = inst.degrees.map((dd) => dd.shortName || dd.title);
   const highlights: string[] = [];
   if (inst.degrees.length > 0) {
@@ -378,7 +411,7 @@ function InstitutionDetail({
         : `${inst.degrees.length} degrees are listed, including ${listWords(degreeTitlesAll, 3)}.`,
     );
   } else {
-    highlights.push("No degrees are listed on SARAS for this institution yet — confirm programmes directly.");
+    highlights.push("No degrees are listed on SARAS for this institution yet: confirm programmes directly.");
   }
   if (inst.universities.length > 0) {
     highlights.push(`Affiliation recorded with ${listWords(inst.universities.map((u) => u.fullname), 2)}.`);
@@ -398,7 +431,7 @@ function InstitutionDetail({
   } else {
     highlights.push("No institutional score is published yet: criteria are shown as pending until evidence is verified.");
   }
-  const degreeTitles = inst.degrees.map((d) => (d.shortName ? `${d.shortName} — ${d.title}` : d.title));
+  const degreeTitles = inst.degrees.map((d) => (d.shortName ? `${d.shortName}: ${d.title}` : d.title));
   const faqGraph = faqs.length
     ? {
         "@context": "https://schema.org",
@@ -431,9 +464,14 @@ function InstitutionDetail({
         title={inst.name}
         subtitle={placeLabel(inst)}
         image={cover.src}
-        imageNote={cover.illustrative ? "Illustrative image — not a photograph of this campus." : null}
+        imageNote={cover.illustrative ? "Illustrative image, not a photograph of this campus." : null}
+        imageAlt={inst.bannerAlt ?? cover.alt}
         logo={resolvedLogo}
         logoKind={logoKind}
+        banner
+        bannerNote={cover.illustrative ? "Illustrative cover image, not a photograph of this campus." : null}
+        logoSize={(inst.logoSize as "small" | "medium" | "large" | undefined) ?? "large"}
+        logoPosition={(inst.logoPosition as "bottom-left" | "top-left" | undefined) ?? "bottom-left"}
         badges={[instMeta?.featured ? "Featured" : "", inst.instituteType ?? "", ...inst.levels, publicVerificationLabel(inst.verificationStatus, inst.isVerified)].filter(Boolean)}
       >
         <DetailActionBar
@@ -452,6 +490,7 @@ function InstitutionDetail({
       <div className="container pt-4">
         <Crumbs items={[{ href: base, label: isSchool ? "Schools" : "Colleges" }, { label: inst.name }]} />
         <SectionNav items={sections} />
+        {!isSchool && <div className="pt-6"><ProfileAtAGlance degrees={inst.degrees.length} affiliation={inst.universities.map((u) => u.fullname).join(", ") || null} location={place} admission={inst.admissionStatus === "unverified" ? "Not yet verified" : inst.admissionStatus ? `Admissions ${inst.admissionStatus}` : "Not listed"} /></div>}
       </div>
       <TwoCol>
         <div className="space-y-6 lg:col-span-2">
@@ -505,32 +544,16 @@ function InstitutionDetail({
             {inst.scholarship && <div className="mt-6"><h3 className="mb-2 text-[16px] font-semibold text-[#16181d]">Scholarship</h3><SafeHtml html={inst.scholarship} /></div>}
           </Sec>
 
-          <Sec id="programs" title="Offered Programs">
-            {programs.length === 0 ? (
-              <p className="text-[14px] text-[#86868b]">Program details will be updated soon.</p>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {programs.map((p, i) => {
-                  const title = p.degree?.title ?? p.program?.title ?? p.title ?? p.name ?? `Program ${i + 1}`;
-                  return (
-                    <div key={p.id ?? i} className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfd] p-4">
-                      <h3 className="text-[16px] font-semibold tracking-[-0.012em] text-[#1d1d1f]">{title}</h3>
-                      <Facts
-                        items={[
-                          { label: "Fee", value: str(p.fee) },
-                          { label: "Duration", value: str(p.duration) },
-                          { label: "Placement", value: str(p.placement) },
-                          { label: "Scholarship", value: str(p.scholarship) },
-                        ]}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <Sec id="programs" title={isSchool ? "School programmes and streams" : "Courses and programmes"}>
+            <ProgrammeTable programmes={programs.map((p, i) => {
+              const title = String(p.degree?.title ?? p.program?.title ?? p.title ?? p.name ?? `Programme ${i + 1}`);
+              const degree = inst.degrees.find((d) => d.title === title || d.shortName === title);
+              return { title, duration: str(p.duration), fee: str(p.fee), href: degree ? `/degree/${degree.slug}` : null };
+            })} />
+            {inst.universities.length > 0 && <p className="mt-4 text-[13px] leading-relaxed text-[#6e7178]">Listed affiliation: {inst.universities.map((u) => u.fullname).join(", ")}. Confirm current programme approval with the awarding university.</p>}
           </Sec>
 
-          <Sec id="degrees" title="Degrees Offered">
+          <Sec id="degrees" title="Degrees offered">
             {inst.degrees.length === 0 ? (
               <p className="text-[14px] text-[#86868b]">No degrees listed.</p>
             ) : (
@@ -547,7 +570,7 @@ function InstitutionDetail({
                   {rankings.map((r, i) => (
                     <li key={r.id ?? i} className="flex items-center justify-between py-2">
                       <span className="text-[#424245]">{r.degree?.title ?? "Overall"}</span>
-                      <Badge>#{str(r.rank) ?? "—"}</Badge>
+                      <Badge>#{str(r.rank) ?? "Not listed"}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -681,7 +704,7 @@ function InstitutionDetail({
                   </a>
                 </dd>
               </div>
-              <div className="rounded-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
+              <div className="rounded-[14px] border borderd-[14px] border border-black/[0.07] bg-[#fbfbfa] p-4">
                 <dt className="text-[12px] font-medium text-[#6e7178]">Campus facilities recorded</dt>
                 <dd className="mt-1 text-[14px] leading-relaxed text-[#16181d]">
                   {facilities.length > 0
@@ -706,7 +729,7 @@ function InstitutionDetail({
                     <li>
                       <span className="font-medium text-[#16181d]">Verification status:</span>{" "}
                       <strong>{publicVerificationLabel(inst.verificationStatus, inst.isVerified)}</strong>
-                      {inst.verificationStatus !== "verified" && " — confirm details directly before applying or paying."}
+                      {inst.verificationStatus !== "verified" && ". Confirm details directly before applying or paying."}
                     </li>
                     {inst.sourceNote && (
                       <li>
@@ -778,7 +801,7 @@ function InstitutionDetail({
                           <Link href={`/notes/${n.slug}`} className="group flex items-center justify-between gap-3 py-2.5">
                             <span className="text-[13.5px] text-[#16181d] group-hover:text-[#1f3a93]">
                               {n.subject}
-                              {n.chapter ? ` · Chapter ${n.chapter}` : ""} — {n.title}
+                              {n.chapter ? ` · Chapter ${n.chapter}` : ""}: {n.title}
                             </span>
                             <span aria-hidden className="text-[#c7c7cc] group-hover:text-[#1f3a93]">›</span>
                           </Link>
@@ -795,7 +818,7 @@ function InstitutionDetail({
                         <li key={pp.id}>
                           <Link href={`/past-papers/${pp.slug}`} className="group flex items-center justify-between gap-3 py-2.5">
                             <span className="text-[13.5px] text-[#16181d] group-hover:text-[#1f3a93]">
-                              {pp.year} · {pp.subject} — {pp.kind === "past_paper" ? "Past paper" : pp.kind === "sample_set" ? "Sample set" : "Model paper"}
+                              {pp.year} · {pp.subject}: {pp.kind === "past_paper" ? "Past paper" : pp.kind === "sample_set" ? "Sample set" : "Model paper"}
                             </span>
                             <span aria-hidden className="text-[#c7c7cc] group-hover:text-[#1f3a93]">›</span>
                           </Link>
@@ -815,6 +838,23 @@ function InstitutionDetail({
               <Accordion items={faqs.map((f) => ({ question: String(f.question ?? "").trim(), answer: String(f.answer ?? "") }))} />
             )}
           </Sec>
+
+          {Array.isArray(inst.gallery) && inst.gallery.length > 0 && (
+            <Sec id="gallery" title="Photos & Gallery">
+              <InstitutionGallery
+                name={inst.name}
+                photos={(inst.gallery as { url?: unknown; caption?: unknown; alt?: unknown; category?: unknown; id?: unknown }[])
+                  .filter((photo) => typeof photo?.url === "string")
+                  .map((photo) => ({
+                    id: typeof photo.id === "string" ? photo.id : undefined,
+                    url: String(photo.url),
+                    caption: typeof photo.caption === "string" ? photo.caption : null,
+                    alt: typeof photo.alt === "string" ? photo.alt : null,
+                    category: typeof photo.category === "string" ? photo.category : null,
+                  }))}
+              />
+            </Sec>
+          )}
 
           <Sec id="contact" title="Contact & Map">
             <div className="grid gap-6 md:grid-cols-2">
@@ -911,6 +951,12 @@ function InstitutionDetail({
               </ul>
             </Card>
           )}
+          <ProfileLinksCard
+            accreditation={inst.accreditation}
+            facebook={inst.socialFacebook}
+            instagram={inst.socialInstagram}
+            linkedin={inst.socialLinkedin}
+          />
           <Card>
             <h3 className="mb-3 text-[15px] font-semibold text-[#1d1d1f]">Share</h3>
             <ShareButtons title={inst.name} />
@@ -925,10 +971,10 @@ function InstitutionDetail({
             {inst.related.map((r) => (
               <ItemCard
                 key={r.id}
-                href={`${instHref(r.levels)}/${r.slug}`}
+                href={`${base}/${r.slug}`}
                 image={institutionCover(r.name, inferInstitutionKind(r.levels, r.schoolCategories), r.featuredImg).src}
                 logo={resolveInstitutionLogo(r.slug, r.logo)}
-                logoKind={inferInstitutionKind(r.levels, r.schoolCategories)}
+                logoKind={isSchool ? inferInstitutionKind(["School"], r.schoolCategories) : "college"}
                 title={r.name}
                 subtitle={placeLabel(r)}
               />
@@ -943,12 +989,14 @@ function InstitutionDetail({
 /* ------------------------------------------------------------------ */
 /* Universities                                                         */
 /* ------------------------------------------------------------------ */
-function UniversityDetail({ slug }: { slug: string }) {
-  const uni = getUniversity(slug);
+type UniversityProfile = NonNullable<ReturnType<typeof getUniversity>>;
+
+export function UniversityDetail({ slug, preview }: { slug: string; preview?: UniversityProfile }) {
+  const uni = preview ?? getUniversity(slug);
   if (!uni) notFound();
   const scoreRow = getScoreRow(uni.id, "university");
   const scoreView = toScoreView(scoreRow, uni.id, "university");
-  const cover = institutionCover(uni.fullname, "university", uni.featuredImage);
+  const cover = institutionCover(uni.fullname, "university", uni.bannerImage ?? uni.featuredImage);
   const districtCounts = new Map<string, number>();
   for (const c of uni.colleges) {
     const key = (c.district ?? "Not listed").trim() || "Not listed";
@@ -974,7 +1022,12 @@ function UniversityDetail({ slug }: { slug: string }) {
         title={uni.fullname}
         subtitle={placeLabel(uni)}
         image={cover.src}
-        imageNote={cover.illustrative ? "Illustrative image — not a photograph of this campus." : null}
+        imageNote={cover.illustrative ? "Illustrative image, not a photograph of this campus." : null}
+        imageAlt={uni.bannerAlt ?? cover.alt}
+        banner
+        bannerNote={cover.illustrative ? "Illustrative cover image, not a photograph of this campus." : null}
+        logoSize={(uni.logoSize as "small" | "medium" | "large" | undefined) ?? "large"}
+        logoPosition={(uni.logoPosition as "bottom-left" | "top-left" | undefined) ?? "bottom-left"}
         logo={resolveInstitutionLogo(uni.slug, uni.logo)}
         logoKind="university"
         badges={[uni.typeOfInstitute ?? "", publicVerificationLabel(uni.verificationStatus), uni.qsRanking ? `QS #${uni.qsRanking}` : "", uni.theRanking ? `THE ${uni.theRanking}` : ""].filter(Boolean)}
@@ -994,13 +1047,29 @@ function UniversityDetail({ slug }: { slug: string }) {
             </p>
           </Sec>
           {programs.length > 0 && (
-            <Sec title="Programs">
+            <Sec title="Programmes">
               <div className="flex flex-wrap gap-2">
                 {programs.map((p, i) => {
                   const prog = p.program ?? p;
-                  return prog.slug ? <Chip key={i} href={`/programs/${prog.slug}`} label={prog.title ?? "Program"} /> : <Badge key={i}>{prog.title ?? "Program"}</Badge>;
+                  return prog.slug ? <Chip key={i} href={`/programs/${prog.slug}`} label={prog.title ?? "Programme"} /> : <Badge key={i}>{prog.title ?? "Programme"}</Badge>;
                 })}
               </div>
+            </Sec>
+          )}
+          {Array.isArray(uni.gallery) && uni.gallery.length > 0 && (
+            <Sec title="Photos & Gallery">
+              <InstitutionGallery
+                name={uni.fullname}
+                photos={(uni.gallery as { url?: unknown; caption?: unknown; alt?: unknown; category?: unknown; id?: unknown }[])
+                  .filter((photo) => typeof photo?.url === "string")
+                  .map((photo) => ({
+                    id: typeof photo.id === "string" ? photo.id : undefined,
+                    url: String(photo.url),
+                    caption: typeof photo.caption === "string" ? photo.caption : null,
+                    alt: typeof photo.alt === "string" ? photo.alt : null,
+                    category: typeof photo.category === "string" ? photo.category : null,
+                  }))}
+              />
             </Sec>
           )}
           <Sec title="SARAS Institutional Score">
@@ -1058,7 +1127,7 @@ function UniversityDetail({ slug }: { slug: string }) {
                 <li>
                   <span className="font-medium text-[#16181d]">Verification status:</span>{" "}
                   <strong>{publicVerificationLabel(uni.verificationStatus)}</strong>
-                  {uni.verificationStatus !== "verified" ? " — not yet independently verified." : "."}
+                  {uni.verificationStatus !== "verified" ? ": not yet independently verified." : "."}
                 </li>
                 {uni.verifiedAt && (
                   <li>
@@ -1107,6 +1176,12 @@ function UniversityDetail({ slug }: { slug: string }) {
             />
             {str(contact.website_url ?? contact.website) && <div className="mt-5"><ExternalLink href={String(contact.website_url ?? contact.website)} label="Visit website" /></div>}
           </Card>
+          <ProfileLinksCard
+            accreditation={uni.accreditation}
+            facebook={uni.socialFacebook}
+            instagram={uni.socialInstagram}
+            linkedin={uni.socialLinkedin}
+          />
           <Card>
             <h3 className="mb-3 text-[15px] font-semibold text-[#1d1d1f]">Share</h3>
             <ShareButtons title={uni.fullname} />
@@ -1237,7 +1312,7 @@ function DisciplineDetail({ slug }: { slug: string }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Programs                                                             */
+/* Programmes                                                             */
 /* ------------------------------------------------------------------ */
 function ProgramDetail({ slug }: { slug: string }) {
   const p = getProgram(slug);
@@ -1276,14 +1351,14 @@ function ProgramDetail({ slug }: { slug: string }) {
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
-            { name: "Academic Programs", path: "/programs" },
+            { name: "Academic Programmes", path: "/programs" },
             { name: p.title, path: `/programs/${p.slug}` },
           ]),
         ]}
       />
       <Hero title={p.title} subtitle={p.levelName ?? p.code ?? "Academic program"} badges={[p.deliveryType ?? "", p.deliveryMode ?? ""].filter(Boolean)} />
       <div className="container pt-6">
-        <Crumbs items={[{ href: "/programs", label: "Programs" }, { label: p.title }]} />
+        <Crumbs items={[{ href: "/programs", label: "Programmes" }, { label: p.title }]} />
       </div>
       <TwoCol>
         <div className="space-y-6 lg:col-span-2">
@@ -1642,7 +1717,7 @@ function ConsultancyDetail({ slug }: { slug: string }) {
                         {licActive
                           ? "Licence verified"
                           : ev?.licenceVerified && licExpired
-                            ? "Licence expired — re-verification needed"
+                            ? "Licence expired: re-verification needed"
                             : "Licence not independently verified"}
                       </Badge>
                     );
@@ -1669,7 +1744,7 @@ function ConsultancyDetail({ slug }: { slug: string }) {
                             <span className="block text-[12px] text-[#6e7178]">{rep.claimSource}</span>
                           </span>
                           <Badge tone={rep.verified ? "green" : "gray"}>
-                            {rep.verified ? "Evidence verified" : "Consultancy claim — unverified"}
+                            {rep.verified ? "Evidence verified" : "Consultancy claim: unverified"}
                           </Badge>
                         </li>
                       ))}
@@ -1916,7 +1991,7 @@ function VacancyDetail({ slug }: { slug: string }) {
             />
             {preview ? (
               <p className="mt-4 text-xs leading-relaxed text-[#8b6829]">
-                Preview only — applications are disabled for sample records.
+                Preview only: applications are disabled for sample records.
               </p>
             ) : (
               <div className="mt-5 flex flex-col gap-2">
@@ -1928,7 +2003,7 @@ function VacancyDetail({ slug }: { slug: string }) {
                 )}
                 {!applyHref && !meta?.applyEmail && (
                   <p className="text-xs text-[#86868b]">
-                    Enquire via the contact form — <Link href={`/contact?subject=${encodeURIComponent(`Job enquiry: ${v.title}`)}`} className="font-semibold text-[#1f3a93]">contact us</Link>.
+                    Enquire via the contact form: <Link href={`/contact?subject=${encodeURIComponent(`Job enquiry: ${v.title}`)}`} className="font-semibold text-[#1f3a93]">contact us</Link>.
                   </p>
                 )}
               </div>
@@ -1948,7 +2023,7 @@ export default function DetailPage({ params }: Props) {
   switch (section) {
     case "colleges":
     case "schools": {
-      const inst = getInstitution(slug);
+      const inst = getInstitution(slug, section === "schools" ? "School" : "College");
       if (!inst) notFound();
       const [scoreRow, resources] = [
         getScoreRow(inst.id, "institution"),

@@ -114,7 +114,7 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
           phone: fd.get("phone"),
           subject: `Job application: ${active.title} at ${active.organization ?? "SARAS"}`,
           message: [
-            college ? `College / Program: ${college}` : "",
+            college ? `College / Programme: ${college}` : "",
             portfolio ? `CV / Portfolio / LinkedIn: ${portfolio}` : "",
             note,
           ]

@@ -20,7 +20,7 @@ import {
 } from "motion/react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
-/** Primary easing for entrances — fast out, gentle settle. */
+/** Primary easing for entrances : fast out, gentle settle. */
 export const EASE = [0.22, 1, 0.36, 1] as const;
 /** Softer easing for large surfaces. */
 export const EASE_SOFT = [0.4, 0, 0.2, 1] as const;
@@ -412,7 +412,7 @@ export function SectionNav({ items }: { items: { id: string; label: string }[] }
   }, [items]);
 
   return (
-    <div className="sticky top-12 z-[55] -mx-1 mb-2 border-b border-black/[0.07] bg-[#fbfbfd]/85 py-2 backdrop-blur-xl">
+    <div className="sticky top-12 z-[55] -mx-1 mb-2 max-w-[100vw] overflow-x-auto border-b border-black/[0.07] bg-[#fbfbfd]/85 py-2 backdrop-blur-xl">
       <div className="tab-bar">
         {items.map((it) => (
           <a

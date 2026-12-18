@@ -16,7 +16,7 @@ export const SEED_SITE_CONFIG: Record<string, string> = {
   "legal_membership_pricing": "\n<h2>Institution Membership</h2>\n<p>Membership gives your institution a verified profile, a direct channel to update fees, programmes and admission dates, and reporting on how students view your listing. Membership details and pricing are shared when you send an enquiry through the membership form.</p>\n",
   "legal_promote_college_school": "\n<h2>Partner With SARAS</h2>\n<p>If your school or college wants more students to find accurate information about you, we can help. Send us your official brochure, fee structure and admission dates, and we will publish a clear, verified profile. Promotional options are labelled as sponsored.</p>\n",
   "site_faq": "\n[\n {\"question\":\"What is SARAS?\",\"answer\":\"<p>SARAS is an education directory for students in Nepal. It brings together schools, colleges, universities, degrees, scholarships, entrance exams and student jobs so you can compare them in one place.</p>\"},\n {\"question\":\"Where does the information come from?\",\"answer\":\"<p>Profiles are built from publicly available information and details provided by institutions. Each profile shows the facts we hold. If something is out of date, please tell us through the contact page.</p>\"},\n {\"question\":\"How do I compare colleges?\",\"answer\":\"<p>Save colleges to your shortlist using the bookmark button, then open the compare tool and place up to three of them side by side. You can share the comparison link with family or friends.</p>\"},\n {\"question\":\"How is the SARAS score calculated?\",\"answer\":\"<p>The score measures how complete and useful a profile is for a student: the number of degrees offered, university affiliation, listed facilities and published contact details. It helps you spot well-documented options. It is not a measure of teaching quality.</p>\"},\n {\"question\":\"Are deadlines and fees up to date?\",\"answer\":\"<p>Deadlines and fees change often. Check the official website or admissions office of each institution before you apply or pay.</p>\"},\n {\"question\":\"Does SARAS cost anything to use?\",\"answer\":\"<p>No. Students can search, compare, use the tools and save their shortlist for free.</p>\"},\n {\"question\":\"How can my institution be listed or updated?\",\"answer\":\"<p>Visit the membership page or contact us with your official brochure, fee structure and admission dates. We will publish or update your profile and tell you when it is live.</p>\"},\n {\"question\":\"Can I add a logo to a college profile?\",\"answer\":\"<p>Yes. Institutions can send a logo file they are authorised to share, and we will display it on their profile and in the directory.</p>\"}\n]\n",
-  "seo_home_title": "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal",
+  "seo_home_title": "SARAS: Schools, Colleges, Universities & Student Jobs in Nepal",
   "seo_home_description": "Compare colleges, schools, universities, degrees, scholarships, entrance exams and student jobs in Nepal. Find fees, affiliations, locations and objective institutional scores in one place.",
   "seo_home_og_image": "/images/hero-campus.jpg"
 };
@@ -78,7 +78,7 @@ type NoteSeed = {
 export const SEED_NOTES: NoteSeed[] = [
   {
     slug: "class-11-physics-units-and-measurement",
-    title: "Units and Measurement — Class 11 Physics",
+    title: "Units and Measurement | Class 11 Physics",
     educationLevel: "Higher Secondary (+2)",
     academicYear: "Class 11",
     subject: "Physics",
@@ -112,12 +112,12 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "short", question: "Differentiate between fundamental and derived units with one example of each.", answer: "Fundamental units define base quantities and are independent (metre). Derived units are combinations of base units and depend on them (newton = kg·m/s²).", marks: 2 },
       { type: "numerical", question: "A length is measured as 25.4 cm using an instrument with least count 0.1 cm. Express the percentage error.", answer: "Absolute error = 0.05 cm (half of least count). Percentage error = (0.05 / 25.4) × 100% ≈ 0.20%.", marks: 3 },
     ],
-    sourceReference: "NEB Class 11 Physics curriculum — Units and Measurement",
+    sourceReference: "NEB Class 11 Physics curriculum: Units and Measurement",
     tags: ["Class 11", "Physics", "Units", "Dimensions"],
   },
   {
     slug: "class-11-physics-equations-of-motion",
-    title: "Equations of Motion and Graphs — Class 11 Physics",
+    title: "Equations of Motion and Graphs | Class 11 Physics",
     educationLevel: "Higher Secondary (+2)",
     academicYear: "Class 11",
     subject: "Physics",
@@ -146,12 +146,12 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "short", question: "Write the three equations of motion for constant acceleration.", answer: "v = u + at; s = ut + ½at²; v² = u² + 2as.", marks: 2 },
       { type: "numerical", question: "A car moving at 20 m/s decelerates uniformly to rest in 5 s. Find the deceleration and distance travelled.", answer: "a = (v − u)/t = (0 − 20)/5 = −4 m/s² (deceleration 4 m/s²). s = ut + ½at² = 20(5) + ½(−4)(25) = 50 m.", marks: 3 },
     ],
-    sourceReference: "NEB Class 11 Physics curriculum — Kinematics",
+    sourceReference: "NEB Class 11 Physics curriculum: Kinematics",
     tags: ["Class 11", "Physics", "Kinematics", "Formulas"],
   },
   {
     slug: "class-12-physics-ohm-law-and-current",
-    title: "Ohm's Law and Electric Current — Class 12 Physics",
+    title: "Ohm's Law and Electric Current | Class 12 Physics",
     educationLevel: "Secondary",
     academicYear: "Class 12",
     subject: "Physics",
@@ -184,7 +184,7 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "numerical", question: "Two resistors of 4 Ω and 6 Ω are connected in parallel. Find the equivalent resistance.", answer: "1/R = 1/4 + 1/6 = 5/12 → R = 12/5 = 2.4 Ω.", marks: 2 },
       { type: "long", question: "Explain the difference between resistance and resistivity.", answer: "Resistance (Ω) depends on both the material and the conductor's dimensions, as well as temperature. Resistivity (Ω·m) is an intrinsic material property expressing resistance per unit length per unit area, and it changes with temperature and impurities but not with the sample's shape or size.", marks: 4 },
     ],
-    sourceReference: "NEB Class 12 Physics curriculum — Current Electricity",
+    sourceReference: "NEB Class 12 Physics curriculum: Current Electricity",
     tags: ["Class 12", "Physics", "Current Electricity", "Revision"],
   },
   {
@@ -220,7 +220,7 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "numerical", question: "Find the discriminant of 2x² + 3x + 5 = 0 and state the nature of its roots.", answer: "D = 3² − 4(2)(5) = 9 − 40 = −31. Since D < 0, the equation has no real roots.", marks: 2 },
       { type: "numerical", question: "Solve x² − 7x + 12 = 0 using the quadratic formula.", answer: "D = 49 − 48 = 1, so x = (7 ± 1)/2, giving x = 4 or x = 3.", marks: 3 },
     ],
-    sourceReference: "NEB Secondary Mathematics curriculum — Quadratic Equations",
+    sourceReference: "NEB Secondary Mathematics curriculum: Quadratic Equations",
     tags: ["Mathematics", "Class 10", "Algebra"],
   },
   {
@@ -252,12 +252,12 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "short", question: "Express 0.00045 m in scientific notation.", answer: "4.5 × 10⁻⁴ m.", marks: 1 },
       { type: "short", question: "How many micrometres are in one metre?", answer: "1 m = 10⁶ µm.", marks: 1 },
     ],
-    sourceReference: "NEB Secondary Science curriculum — Scientific Learning",
+    sourceReference: "NEB Secondary Science curriculum: Scientific Learning",
     tags: ["Science", "Class 9", "Measurement"],
   },
   {
     slug: "newtons-laws-of-motion-summary",
-    title: "Newton's Laws of Motion — Summary",
+    title: "Newton's Laws of Motion | Summary",
     educationLevel: "Higher Secondary (+2)",
     academicYear: "Class 11",
     subject: "Physics",
@@ -265,11 +265,11 @@ export const SEED_NOTES: NoteSeed[] = [
     chapterTitle: "Laws of Motion",
     noteType: "summary",
     summary: "The three laws of motion, inertia, momentum and the relationship between force, mass and acceleration.",
-    content: `<h3>First law — inertia</h3>
+    content: `<h3>First law: inertia</h3>
 <p>A body continues in its state of rest or uniform motion in a straight line unless acted on by a net external force. This property is inertia, and mass is its measure.</p>
-<h3>Second law — force and acceleration</h3>
+<h3>Second law: force and acceleration</h3>
 <p>The rate of change of momentum of a body is proportional to the applied force and takes place in the direction of the force. For constant mass this reduces to F = ma.</p>
-<h3>Third law — action and reaction</h3>
+<h3>Third law: action and reaction</h3>
 <p>For every action there is an equal and opposite reaction. The two forces act on different bodies, which is why they do not cancel.</p>
 <h3>Momentum</h3>
 <p>Linear momentum is mass multiplied by velocity. In an isolated system with no net external force, total momentum is conserved before and after a collision.</p>`,
@@ -288,7 +288,7 @@ export const SEED_NOTES: NoteSeed[] = [
       { type: "short", question: "State the second law of motion and give its equation.", answer: "The rate of change of momentum is proportional to the applied force and in its direction. For constant mass, F = ma.", marks: 2 },
       { type: "numerical", question: "A 2 kg ball accelerates at 3 m/s². What net force acts on it?", answer: "F = ma = 2 × 3 = 6 N.", marks: 1 },
     ],
-    sourceReference: "NEB Class 11 Physics curriculum — Laws of Motion",
+    sourceReference: "NEB Class 11 Physics curriculum: Laws of Motion",
     tags: ["Physics", "Class 11", "Mechanics"],
   },
 ];
@@ -318,7 +318,7 @@ export const SEED_PAGES: PageSeed[] = [
     title: "How to choose the right college in Nepal",
     eyebrow: "Student guide",
     subtitle:
-      "A practical, evidence-first checklist for comparing colleges in Nepal — written by the SARAS editorial team.",
+      "A practical, evidence-first checklist for comparing colleges in Nepal: written by the SARAS editorial team.",
     template: "article",
     heroImage: "/images/edu-campus-life.jpg",
     heroImageAlt: "Students comparing notes on sunlit campus steps",
@@ -327,7 +327,7 @@ export const SEED_PAGES: PageSeed[] = [
     showInNav: false,
     showInFooter: true,
     footerGroup: "Resources",
-    metaTitle: "How to Choose the Right College in Nepal — SARAS Guide",
+    metaTitle: "How to Choose the Right College in Nepal: SARAS Guide",
     metaDescription:
       "A practical guide to comparing colleges in Nepal: affiliation, fees, programmes, faculty, facilities and evidence-based scores, with a step-by-step checklist.",
     keywords: ["how to choose a college in nepal", "college comparison guide", "best college after +2"],
@@ -336,7 +336,7 @@ export const SEED_PAGES: PageSeed[] = [
         id: "start",
         type: "rich_text",
         heading: "Start with the qualification, not the building",
-        body: `<p>The degree you finish matters more than the facade you study behind. Before comparing facilities, confirm which university awards the qualification, whether the programme is approved, and how that certificate is recognised for further study or professional licensing.</p><p>In Nepal most colleges are affiliated to a university — Tribhuvan, Kathmandu, Purbanchal, Pokhara, Mid-Western or Nepal Sanskrit — which sets the syllabus and issues the certificate. Some also deliver foreign degrees through partner universities. Both routes are valid, but they are assessed differently and cost differently.</p>`,
+        body: `<p>The degree you finish matters more than the facade you study behind. Before comparing facilities, confirm which university awards the qualification, whether the programmeme is approved, and how that certificate is recognised for further study or professional licensing.</p><p>In Nepal most colleges are affiliated to a university: Tribhuvan, Kathmandu, Purbanchal, Pokhara, Mid-Western or Nepal Sanskrit: which sets the syllabus and issues the certificate. Some also deliver foreign degrees through partner universities. Both routes are valid, but they are assessed differently and cost differently.</p>`,
       },
       {
         id: "fees",
@@ -351,7 +351,7 @@ export const SEED_PAGES: PageSeed[] = [
         body: "Use this list when you visit a campus or speak to an admissions officer.",
         data: {
           cards: [
-            { title: "Affiliation and approval", body: "Which university awards the degree, and is the programme currently approved?" },
+            { title: "Affiliation and approval", body: "Which university awards the degree, and is the programmeme currently approved?" },
             { title: "Total fee", body: "Full programme cost, instalments and every compulsory charge." },
             { title: "Teaching staff", body: "How many teachers are full-time and qualified in the subject?" },
             { title: "Facilities", body: "Laboratories, library, computing, sanitation and safety." },
@@ -402,7 +402,7 @@ export const SEED_PAGES: PageSeed[] = [
     showInNav: false,
     showInFooter: true,
     footerGroup: "Resources",
-    metaTitle: "Early Childhood Education in Nepal — A Parent's Guide | SARAS",
+    metaTitle: "Early Childhood Education in Nepal: A Parent's Guide | SARAS",
     metaDescription:
       "Understand playgroup, nursery, kindergarten, Montessori and pre-primary stages in Nepal: age groups, what children learn, questions to ask and how to compare schools.",
     keywords: ["playgroup in nepal", "kindergarten nepal", "montessori school kathmandu", "pre primary admission"],
@@ -411,7 +411,7 @@ export const SEED_PAGES: PageSeed[] = [
         id: "stages",
         type: "rich_text",
         heading: "The stages, in order",
-        body: `<p>Early childhood provision in Nepal is not regulated by a single national framework, so terminology varies between schools. Most follow a sequence: playgroup from around 18 months, nursery from three years, kindergarten from four, and a pre-primary year before Grade 1.</p><p>Montessori settings are organised differently. Children typically stay in mixed-age groups from about 18 months to six years, working with self-correcting materials at their own pace. A school labelled Montessori may follow the full method, or borrow the name for a conventional classroom — so visit and observe.</p>`,
+        body: `<p>Early childhood provision in Nepal is not regulated by a single national framework, so terminology varies between schools. Most follow a sequence: playgroup from around 18 months, nursery from three years, kindergarten from four, and a pre-primary year before Grade 1.</p><p>Montessori settings are organised differently. Children typically stay in mixed-age groups from about 18 months to six years, working with self-correcting materials at their own pace. A school labelled Montessori may follow the full method, or borrow the name for a conventional classroom: so visit and observe.</p>`,
       },
       {
         id: "what-to-ask",
@@ -461,7 +461,7 @@ export const SEED_PAGES: PageSeed[] = [
     slug: "how-saras-scores-institutions",
     title: "How SARAS scores institutions",
     eyebrow: "Methodology",
-    subtitle: "Transparent criteria, verified evidence and no invented numbers — the full explanation of our institutional score.",
+    subtitle: "Transparent criteria, verified evidence and no invented numbers | the full explanation of our institutional score.",
     template: "article",
     heroImage: "/images/edu-planning-desk.jpg",
     heroImageAlt: "Planning desk with notebook and comparison sketch",
@@ -470,7 +470,7 @@ export const SEED_PAGES: PageSeed[] = [
     showInNav: false,
     showInFooter: true,
     footerGroup: "Resources",
-    metaTitle: "How SARAS Scores Institutions — Methodology",
+    metaTitle: "How SARAS Scores Institutions: Methodology",
     metaDescription:
       "The seven criteria behind the SARAS institutional score, how weighting works, how verified evidence is recorded, and why unverified criteria stay pending.",
     keywords: ["saras score methodology", "institutional scoring nepal"],
@@ -502,7 +502,7 @@ export const SEED_PAGES: PageSeed[] = [
         id: "maths",
         type: "rich_text",
         heading: "How the overall score is calculated",
-        body: `<p>Each verified criterion is rated from 0 to 100. The overall score is the weighted average of the verified criteria, divided by the combined weight of those criteria — so a profile with four verified criteria is scored on those four, not penalised for the three still pending.</p><p>An institution with no verified criteria has no overall score at all. We show "pending verification" rather than an estimate.</p>`,
+        body: `<p>Each verified criterion is rated from 0 to 100. The overall score is the weighted average of the verified criteria, divided by the combined weight of those criteria: so a profile with four verified criteria is scored on those four, not penalised for the three still pending.</p><p>An institution with no verified criteria has no overall score at all. We show "pending verification" rather than an estimate.</p>`,
       },
       {
         id: "limits",

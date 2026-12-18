@@ -4,6 +4,7 @@ import Link from "@/shims/next-link";
 import { Fragment, type ReactNode } from "react";
 import { AdSlot } from "@/components/ads";
 import { store } from "@/db/store";
+import { SchoolRecommendations, SchoolsWorthALook } from "@/components/school-recommendations";
 import { CourseRanking } from "@/components/course-ranking";
 import { Hero } from "@/components/hero";
 import { Accordion, DragRail } from "@/components/interactive";
@@ -26,9 +27,10 @@ import {
 } from "@/lib/landing-cms";
 import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { degreeImage, disciplineImage, inferInstitutionKind, institutionCover } from "@/lib/media";
-import { collegeMarks, getHomeData, getSiteConfig, popularSearches, topCollegesByCourse } from "@/lib/queries";
+import { collegeMarks, getHomeData, getSiteConfig, popularSearches, schoolRecommendations, topCollegesByCourse } from "@/lib/queries";
 import { faqJsonLd, itemListJsonLd } from "@/lib/seo";
 import { excerpt, formatDateLabel, imageSrc, instHref, parseFaq } from "@/lib/site";
+import { getSession } from "@/lib/admin-store";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +48,7 @@ export function generateMetadata(): Metadata {
       siteName: "SARAS",
       title: seo.title,
       description: seo.description,
-      images: [{ url: ogImg, width: 1536, height: 1024, alt: "SARAS — Education directory in Nepal" }],
+      images: [{ url: ogImg, width: 1536, height: 1024, alt: "SARAS: Education directory in Nepal" }],
     },
     twitter: {
       card: "summary_large_image",
@@ -108,8 +110,9 @@ const numCfg = (v: unknown, fallback: number, min = 1, max = 500) => {
 
 const strCfg = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v : fallback);
 
-export default function HomePage() {
-  const [sections, config] = [getLandingSections(false), getSiteConfig()];
+export default function HomePage({ preview = false }: { preview?: boolean } = {}) {
+  const showPreviewDrafts = preview && getSession() !== null;
+  const [sections, config] = [getLandingSections(false, showPreviewDrafts), getSiteConfig()];
   const secMap = new Map(sections.map((sec) => [sec.key, sec]));
 
   const marqueeCfg = secMap.get("marquee")?.config ?? {};
@@ -119,16 +122,20 @@ export default function HomePage() {
   const degreesCfg = secMap.get("degrees_rail")?.config ?? {};
 
   const marqueeLimit = numCfg(marqueeCfg.limit, 200, 10, 400);
-  const featuredLimit = numCfg(featuredCfg.limit, 6, 1, 12);
+  const featuredLimit = numCfg(featuredCfg.limit, 8, 1, 12);
   const examLimit = numCfg(practiceCfg.examLimit, 3, 1, 8);
   const degreeLimit = numCfg(degreesCfg.limit, 8, 2, 16);
   const configuredCourses = Array.isArray(courseCfg.courses)
     ? courseCfg.courses.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
     : undefined;
   const maxCourses = numCfg(courseCfg.maxCourses, 6, 1, 12);
-  const collegesPerCourse = numCfg(courseCfg.collegesPerCourse, 3, 1, 6);
+  const collegesPerCourse = numCfg(courseCfg.collegesPerCourse, 5, 1, 6);
 
   const home = getHomeData();
+  const schools = schoolRecommendations(
+    numCfg(secMap.get("suggested_schools")?.config.limit, 4, 1, 6),
+    numCfg(secMap.get("featured_schools")?.config.limit, 8, 1, 12),
+  );
   const popular = popularSearches();
   const allColleges = store.institutions.filter((i) => i.levels.includes("College"));
   const allSchools = store.institutions.filter((i) => i.levels.includes("School"));
@@ -168,7 +175,7 @@ export default function HomePage() {
     .slice(0, examLimit);
   const courseGroups = topCollegesByCourse({ courses: configuredCourses, maxCourses, collegesPerCourse });
   const featuredColleges = allColleges
-    .filter((c) => c.verificationStatus !== "sample")
+    .filter((c) => !["sample", "rejected", "suspended", "archived"].includes(c.verificationStatus ?? ""))
     .sort((a, b) => (a.orderNo ?? 0) - (b.orderNo ?? 0) || a.name.localeCompare(b.name))
     .slice(0, featuredLimit);
   const railDegrees = [...store.degrees]
@@ -405,6 +412,7 @@ export default function HomePage() {
           <CourseRanking
             key={sec.key}
             groups={courseGroups}
+            targetCount={collegesPerCourse}
             eyebrow={sec.eyebrow}
             title={sec.title}
             subtitle={sec.subtitle}
@@ -415,6 +423,12 @@ export default function HomePage() {
             methodologyNote={strCfg(sec.config.methodologyNote, SCORE_METHOD)}
           />
         );
+
+      case "suggested_schools":
+        return <SchoolRecommendations key={sec.key} categories={schools.categories} section={sec} />;
+
+      case "featured_schools":
+        return <SchoolsWorthALook key={sec.key} schools={schools.closer} section={sec} />;
 
       case "featured_universities": {
         const uLimit = numCfg(sec.config.limit, 6, 1, 12);
@@ -464,7 +478,8 @@ export default function HomePage() {
                 href={sec.primaryCtaHref || undefined}
                 cta={sec.primaryCtaLabel || undefined}
               />
-              <Stagger className="grid grid-cols-1 gap-x-6 gap-y-11 sm:grid-cols-2 lg:grid-cols-3" gap={0.07}>
+              {/* Four cards per row on desktop, two on tablets, stacked on mobile */}
+              <Stagger className="grid grid-cols-1 gap-x-6 gap-y-11 sm:grid-cols-2 lg:grid-cols-4" gap={0.07}>
                 {featuredColleges.map((c, i) => {
                   const href = `${instHref(c.levels)}/${c.slug}`;
                   const resolvedLogo = resolveInstitutionLogo(c.slug, c.logo);
@@ -472,6 +487,7 @@ export default function HomePage() {
                     <ItemCard
                       key={c.id}
                       href={href}
+                      compact
                       image={institutionCover(c.name, inferInstitutionKind(c.levels, c.schoolCategories), c.featuredImg).src}
                       logo={resolvedLogo}
                       logoKind={inferInstitutionKind(c.levels, c.schoolCategories)}
@@ -573,7 +589,8 @@ export default function HomePage() {
               />
               <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
                 {home.disciplines.slice(0, discLimit).map((d, i) => {
-                  const img = imageSrc(d.featuredImage) || disciplineImage(d.slug, d.title);
+                  const fallbackImg = disciplineImage(d.slug, d.title);
+                  const img = imageSrc(d.featuredImage || fallbackImg) || fallbackImg;
                   return (
                     <Reveal key={d.id} delay={i * 0.04} y={16}>
                       <Link
@@ -608,7 +625,7 @@ export default function HomePage() {
         const links = Array.isArray(sec.config.links) && sec.config.links.length > 0
           ? (sec.config.links as WorkspaceLinkConfig[])
           : DEFAULT_WORKSPACE_LINKS;
-        const img = imageSrc(sec.imageUrl) || "/images/edu-careers.jpg";
+        const img = imageSrc(sec.imageUrl || "/images/edu-careers.jpg") || "/images/edu-careers.jpg";
         return (
           <section key={sec.key} className="bg-[#f5f4f0] py-20 md:py-28">
             <div className="container grid items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
@@ -897,6 +914,11 @@ export default function HomePage() {
           faqJsonLd(faqs),
         ]}
       />
+      {showPreviewDrafts && (
+        <div className="bg-[#12151b] px-4 py-2.5 text-center text-[12.5px] font-medium text-white">
+          Preview mode: unpublished homepage drafts are shown. This preview is only available while signed in to the admin panel.
+        </div>
+      )}
       {sections.map((sec) => (
         <Fragment key={sec.key}>
           {renderSection(sec)}

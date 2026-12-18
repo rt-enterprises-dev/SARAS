@@ -62,9 +62,9 @@ export function institutionSummary(input: {
   const kind = `${type ? `${type} ` : ""}${levelWord(input.levels)}`;
   const article = /^[aeiou]/i.test(kind) ? "an" : "a";
   const place = placeLabel(input);
-  const where = place === "Location not listed" ? "Location not listed yet" : `in ${place}`;
+  const where = place === "Location not listed" ? "" : ` in ${place}`;
   const degrees = input.degrees.map((d) => d.shortName || d.title);
-  const parts = [`${input.name} is ${article} ${kind} ${where}.`];
+  const parts = [`${input.name} is ${article} ${kind}${where}.`];
   if (degrees.length) parts.push(`Degrees listed on SARAS include ${listWords(degrees, 4)}.`);
   if (input.universities.length) {
     parts.push(`Affiliated with ${listWords(input.universities.map((u) => u.fullname), 2)}.`);
@@ -97,7 +97,7 @@ export function institutionFaqs(input: {
         : `<p>Degree details for ${input.name} are not listed on SARAS yet. Contact the institution to confirm its programmes.</p>`,
     },
     {
-      question: `Is ${input.name} affiliated to a university?`,
+      question: `Is ${input.name} affiliated with a university?`,
       answer: input.universities.length
         ? `<p>${input.name} is listed as affiliated with ${listWords(input.universities.map((u) => u.fullname), 4)}.</p>`
         : `<p>The university affiliation for ${input.name} is not listed on SARAS yet.</p>`,
@@ -126,7 +126,7 @@ export function universitySummary(input: {
   const where = place ? ` based in ${place}` : "";
   const affil =
     input.colleges > 0
-      ? ` ${input.colleges} college${input.colleges === 1 ? " is" : "s are"} listed as affiliated to it on SARAS.`
+      ? ` ${input.colleges} college${input.colleges === 1 ? " is" : "s are"} listed as affiliated with it on SARAS.`
       : " No affiliated colleges are listed on SARAS yet.";
   return `${input.fullname} is a ${kind}${where}.${affil} Open a college to see its degrees, fees and facilities.`;
 }
@@ -194,7 +194,7 @@ export function programSummary(input: { title: string; duration?: string | null;
  *  • facilities listed, up to eight ... 15
  *  • website or phone listed .......... 10
  *  • location (city and district) ..... 15 (8 when only one is known)
- * Sums to 100. It measures how complete and checkable a profile is — not an official ranking.
+ * Sums to 100. It measures how complete and checkable a profile is : not an official ranking.
  */
 export function saraScore(input: {
   degreeCount: number;

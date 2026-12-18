@@ -1,4 +1,4 @@
-// SARAS Super Admin data layer (browser-side prototype — NOT a production backend).
+// SARAS Super Admin data layer (browser-side prototype : NOT a production backend).
 //
 // IMPORTANT SECURITY NOTE
 //  This layer keeps records in the browser's localStorage. Anyone with access to the browser
@@ -62,9 +62,24 @@ import {
   type VerificationStatus,
 } from "@/lib/admin-types";
 import { SCORE_CRITERIA } from "@/lib/scoring";
-import { excerpt, safeHttpUrl } from "@/lib/site";
+import { excerpt, imageSrc, safeHttpUrl } from "@/lib/site";
 
 export * from "@/lib/admin-types";
+import type {
+  GalleryImage,
+  InstitutionAccount,
+  InstitutionAccountRole,
+  InstitutionRegistrationRequest,
+  InstitutionRegistrationStatus,
+  MediaItem,
+  ProfileSubmission,
+  StaffRole,
+  Subscription,
+  SubscriptionHistoryEntry,
+  SubscriptionPlan,
+  SubscriptionPlanId,
+  SubscriptionStatus,
+} from "@/lib/admin-types";
 
 /* ------------------------------------------------------------------ */
 /* Keys, constants & helpers                                            */
@@ -196,6 +211,65 @@ function persist(): void {
   }
 }
 
+const ROLE_LEVEL: Record<StaffRole, number> = {
+  super_admin: 100,
+  admin: 80,
+  finance_manager: 65,
+  content_manager: 60,
+  institution_manager: 50,
+  moderator: 40,
+  support_staff: 40,
+};
+
+export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {
+  super_admin: "Super Admin",
+  admin: "Administrator",
+  institution_manager: "Institution Manager",
+  content_manager: "Content Manager",
+  finance_manager: "Finance Manager",
+  moderator: "Moderator",
+  support_staff: "Support Staff",
+};
+
+/** Role required for an action: view=moderator, edit=content_manager, approve=admin, manage=super_admin. */
+export function hasPermission(role: StaffRole | undefined, action: "view" | "edit" | "approve" | "manage"): boolean {
+  const level = ROLE_LEVEL[role ?? "super_admin"];
+  const required = { view: 40, edit: 60, approve: 80, manage: 100 }[action];
+  return level >= required;
+}
+
+/** Domain-aware permission check for specialized staff roles. */
+export function canPerformDomainAction(
+  role: StaffRole | undefined,
+  domain: "institutions" | "content" | "finance" | "support" | "system",
+  action: "view" | "edit" | "approve" | "manage" = "edit",
+): boolean {
+  const r = role ?? "super_admin";
+  if (r === "super_admin") return true;
+  if (action === "manage" || domain === "system") return false;
+  if (r === "admin") return true;
+  if (action === "view") return true;
+  if (domain === "institutions") return r === "institution_manager";
+  if (domain === "content") return r === "content_manager";
+  if (domain === "finance") return r === "finance_manager";
+  if (domain === "support") return r === "moderator" || r === "support_staff";
+  return false;
+}
+
+export function currentRole(): StaffRole {
+  const session = getSession();
+  if (!session) return "super_admin";
+  const auth = readAuth();
+  if (auth && timingSafeEqualStr(session.email.toLowerCase(), auth.email.toLowerCase())) return "super_admin";
+  const account = loadData().staff.find((s) => s.email.toLowerCase() === session.email.toLowerCase());
+  return account?.active ? account.role : "moderator";
+}
+
+export function requireRole(action: "view" | "edit" | "approve" | "manage"): void {
+  if (!getSession()) throw new Error("Please sign in as Super Admin to continue.");
+  if (!hasPermission(currentRole(), action)) throw new Error(`Your role cannot ${action} this content.`);
+}
+
 function commit(mutator: (d: AdminData) => void): void {
   if (!getSession()) {
     throw new Error("Please sign in as Super Admin to make changes.");
@@ -227,10 +301,21 @@ function attempt(fn: () => string | number | void): Result {
 export function exportAdminBackup(opts?: { includePersonalData?: boolean }): string {
   const d = loadData();
   const includePii = opts?.includePersonalData !== false;
+  const sanitizedBase: AdminData = {
+    ...d,
+    staff: (d.staff ?? []).map((s) => ({ ...s, salt: null, hash: null, sessionToken: null })),
+    institutionAccounts: includePii
+      ? (d.institutionAccounts ?? []).map((a) => ({ ...a, salt: null, hash: null, inviteToken: null }))
+      : [],
+    registrationRequests: includePii
+      ? (d.registrationRequests ?? []).map((r) => ({ ...r, salt: "", hash: "", evidenceDocDataUrl: null }))
+      : [],
+    profileSubmissions: includePii ? (d.profileSubmissions ?? []) : [],
+  };
   const payload: AdminData = includePii
-    ? d
+    ? sanitizedBase
     : {
-        ...d,
+        ...sanitizedBase,
         enquiries: [],
         payments: d.payments.map((p) => ({ ...p, paymentProofUrl: null, adminNotes: "" })),
         advertisers: d.advertisers.map((a) => ({ ...a, email: "", phone: "", contactName: "", notes: "" })),
@@ -241,13 +326,85 @@ export function exportAdminBackup(opts?: { includePersonalData?: boolean }): str
       exportedAt: nowIso(),
       includesPersonalData: includePii,
       schemaNote: includePii
-        ? "SARAS browser-prototype full backup. Excludes authentication credentials and password hashes. Contains private enquiries and payment proofs — store securely."
-        : "SARAS browser-prototype catalogue backup. Excludes authentication credentials, password hashes, enquiries, payment proof images, advertiser contacts, and audit logs.",
+        ? "SARAS full administrative backup. Excludes authentication credentials and password hashes. Contains enquiries and payment records: store securely."
+        : "SARAS catalogue backup. Excludes authentication credentials, password hashes, enquiries, registration requests, payment proof images, advertiser contacts, and audit logs.",
       data: payload,
     },
     null,
     2,
   );
+}
+
+/** Restores a previously exported SARAS JSON backup while preserving existing credential hashes. */
+export function importAdminBackup(rawJson: string): Result {
+  return attempt(() => {
+    requireRole("manage");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error("The selected file is not valid JSON.");
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid backup file structure.");
+    }
+    const envelope = parsed as { data?: unknown; listings?: unknown };
+    const candidate = (envelope.data && typeof envelope.data === "object" && !Array.isArray(envelope.data)
+      ? envelope.data
+      : envelope) as Partial<AdminData>;
+    if (!Array.isArray(candidate.listings)) {
+      throw new Error("Backup file does not contain a valid SARAS listings array.");
+    }
+    const existing = loadData();
+    const prevStaffByEmail = new Map((existing.staff ?? []).map((s) => [s.email.toLowerCase(), s]));
+    const prevAcctByEmail = new Map((existing.institutionAccounts ?? []).map((a) => [a.email.toLowerCase(), a]));
+    const prevRegById = new Map((existing.registrationRequests ?? []).map((r) => [r.id, r]));
+
+    const fresh = emptyAdminData();
+    const merged: AdminData = mergeAndMigrateAdminData({
+      ...fresh,
+      ...candidate,
+      placements: Array.isArray(candidate.placements) && candidate.placements.length ? candidate.placements : fresh.placements,
+      categories: candidate.categories ?? fresh.categories,
+    });
+
+    merged.staff = (merged.staff ?? []).map((s) => {
+      const prev = prevStaffByEmail.get(s.email.toLowerCase());
+      return {
+        ...s,
+        salt: s.salt || prev?.salt || null,
+        hash: s.hash || prev?.hash || null,
+        iter: s.iter || prev?.iter || PBKDF2_ITER,
+        sessionToken: prev?.sessionToken ?? null,
+      };
+    });
+    merged.institutionAccounts = (merged.institutionAccounts ?? []).map((a) => {
+      const prev = prevAcctByEmail.get(a.email.toLowerCase());
+      return {
+        ...a,
+        salt: a.salt || prev?.salt || null,
+        hash: a.hash || prev?.hash || null,
+        iter: a.iter || prev?.iter || PBKDF2_ITER,
+        inviteToken: a.inviteToken || prev?.inviteToken || null,
+      };
+    });
+    merged.registrationRequests = (merged.registrationRequests ?? []).map((r) => {
+      const prev = prevRegById.get(r.id);
+      return {
+        ...r,
+        salt: r.salt || prev?.salt || "",
+        hash: r.hash || prev?.hash || "",
+        iter: r.iter || prev?.iter || PBKDF2_ITER,
+        evidenceDocDataUrl: r.evidenceDocDataUrl || prev?.evidenceDocDataUrl || null,
+      };
+    });
+
+    audit(merged, "backup.restored", "settings", `Restored backup (${merged.listings.length} organizations)`);
+    cache = merged;
+    persist();
+    syncPublicStore();
+    notify();
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,10 +481,56 @@ export async function login(email: string, password: string): Promise<{ ok: bool
   const rec = readAuth();
   if (!rec) return { ok: false, error: "No Super Admin account exists yet." };
   const now = Date.now();
+  const e = email.trim().toLowerCase();
+  const d = loadData();
+  const staffAcct = (d.staff ?? []).find((s) => s.email.toLowerCase() === e);
+
+  if (staffAcct && !timingSafeEqualStr(e, rec.email)) {
+    if (!staffAcct.active) return { ok: false, error: "This staff account has been deactivated." };
+    if ((staffAcct.lockedUntil ?? 0) > now) {
+      return {
+        ok: false,
+        error: "Too many failed attempts. Try again later.",
+        lockedMinutes: Math.ceil(((staffAcct.lockedUntil ?? 0) - now) / 60000),
+      };
+    }
+    if (!staffAcct.salt || !staffAcct.hash) {
+      return { ok: false, error: "No password has been set for this staff account yet. Ask the Super Admin to set a password." };
+    }
+    const staffHash = await deriveHash(password, unb64(staffAcct.salt), staffAcct.iter ?? PBKDF2_ITER);
+    if (!timingSafeEqualStr(staffHash, staffAcct.hash)) {
+      staffAcct.failed = (staffAcct.failed ?? 0) + 1;
+      if (staffAcct.failed >= LOCK_AFTER) {
+        staffAcct.failed = 0;
+        staffAcct.lockedUntil = now + LOCK_MS;
+      }
+      audit(d, "staff.login_failed", "auth", `Failed staff sign-in (${e})`);
+      try {
+        persist();
+      } catch {
+        /* ignore */
+      }
+      return { ok: false, error: "Those credentials do not match this staff account." };
+    }
+    const token = b64(crypto.getRandomValues(new Uint8Array(32)));
+    staffAcct.failed = 0;
+    staffAcct.lockedUntil = 0;
+    staffAcct.lastLoginAt = nowIso();
+    staffAcct.sessionToken = token;
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email: staffAcct.email, token, expires: now + SESSION_MS, kind: "staff" }));
+    audit(d, "staff.login", "auth", `${staffAcct.email} (${staffAcct.role}) signed in`);
+    try {
+      persist();
+    } catch {
+      /* ignore */
+    }
+    notify();
+    return { ok: true };
+  }
+
   if (rec.lockedUntil > now) {
     return { ok: false, error: "Too many failed attempts. Try again later.", lockedMinutes: Math.ceil((rec.lockedUntil - now) / 60000) };
   }
-  const e = email.trim().toLowerCase();
   const hash = await deriveHash(password, unb64(rec.salt), rec.iter);
   const match = timingSafeEqualStr(e, rec.email) && timingSafeEqualStr(hash, rec.hash);
   if (!match) {
@@ -337,7 +540,6 @@ export async function login(email: string, password: string): Promise<{ ok: bool
       rec.lockedUntil = now + LOCK_MS;
     }
     localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
-    const d = loadData();
     audit(d, "login.failed", "auth", `Failed sign-in attempt (${e || "blank email"})`);
     try {
       persist();
@@ -354,22 +556,46 @@ export async function login(email: string, password: string): Promise<{ ok: bool
 }
 
 export async function changePassword(current: string, next: string): Promise<{ ok: boolean; error?: string }> {
+  const session = getSession();
+  if (!session) return { ok: false, error: "Please sign in first." };
   const rec = readAuth();
-  if (!rec) return { ok: false, error: "No account." };
-  if (!getSession()) return { ok: false, error: "Please sign in first." };
-  const hash = await deriveHash(current, unb64(rec.salt), rec.iter);
-  if (!timingSafeEqualStr(hash, rec.hash)) return { ok: false, error: "Current password is incorrect." };
   const weak = validatePasswordStrength(next);
   if (weak) return { ok: false, error: weak };
+
+  if (rec && timingSafeEqualStr(session.email.toLowerCase(), rec.email.toLowerCase())) {
+    const hash = await deriveHash(current, unb64(rec.salt), rec.iter);
+    if (!timingSafeEqualStr(hash, rec.hash)) return { ok: false, error: "Current password is incorrect." };
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const nextToken = b64(crypto.getRandomValues(new Uint8Array(32)));
+    rec.salt = b64(salt);
+    rec.hash = await deriveHash(next, salt, PBKDF2_ITER);
+    rec.iter = PBKDF2_ITER;
+    rec.sessionToken = nextToken;
+    localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email: rec.email, token: nextToken, expires: Date.now() + SESSION_MS }));
+    commit((d) => audit(d, "password.changed", "auth", "Super Admin password changed"));
+    return { ok: true };
+  }
+
+  const d = loadData();
+  const staffAcct = (d.staff ?? []).find((s) => s.email.toLowerCase() === session.email.toLowerCase() && s.active);
+  if (!staffAcct || !staffAcct.salt || !staffAcct.hash) return { ok: false, error: "Staff account not found." };
+  const curHash = await deriveHash(current, unb64(staffAcct.salt), staffAcct.iter ?? PBKDF2_ITER);
+  if (!timingSafeEqualStr(curHash, staffAcct.hash)) return { ok: false, error: "Current password is incorrect." };
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const nextToken = b64(crypto.getRandomValues(new Uint8Array(32)));
-  rec.salt = b64(salt);
-  rec.hash = await deriveHash(next, salt, PBKDF2_ITER);
-  rec.iter = PBKDF2_ITER;
-  rec.sessionToken = nextToken;
-  localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email: rec.email, token: nextToken, expires: Date.now() + SESSION_MS }));
-  commit((d) => audit(d, "password.changed", "auth", "Super Admin password changed"));
+  staffAcct.salt = b64(salt);
+  staffAcct.hash = await deriveHash(next, salt, PBKDF2_ITER);
+  staffAcct.iter = PBKDF2_ITER;
+  staffAcct.sessionToken = nextToken;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ email: staffAcct.email, token: nextToken, expires: Date.now() + SESSION_MS, kind: "staff" }));
+  audit(d, "staff.password_changed", "auth", `${staffAcct.email} changed password`);
+  try {
+    persist();
+  } catch {
+    return { ok: false, error: "Could not save new password." };
+  }
+  notify();
   return { ok: true };
 }
 
@@ -391,41 +617,60 @@ function startSession(email: string) {
   notify();
 }
 
-export function getSession(): { email: string; expires: number } | null {
+export function getSession(): { email: string; expires: number; role?: StaffRole } | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const rec = readAuth();
-    if (!rec || !rec.sessionToken) return null;
-    const s = JSON.parse(raw) as { email?: unknown; token?: unknown; expires?: unknown };
+    const s = JSON.parse(raw) as { email?: unknown; token?: unknown; expires?: unknown; kind?: unknown };
     if (
       typeof s.email !== "string" ||
       typeof s.token !== "string" ||
       typeof s.expires !== "number" ||
       !Number.isFinite(s.expires) ||
-      s.expires < Date.now() ||
+      s.expires < Date.now()
+    ) {
+      sessionStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    const rec = readAuth();
+    if (s.kind === "staff") {
+      const staffAcct = (loadData().staff ?? []).find((st) => st.email.toLowerCase() === String(s.email).toLowerCase());
+      if (!staffAcct || !staffAcct.active || !staffAcct.sessionToken || !timingSafeEqualStr(s.token, staffAcct.sessionToken)) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return { email: staffAcct.email, expires: s.expires, role: staffAcct.role };
+    }
+    if (
+      !rec ||
+      !rec.sessionToken ||
       !timingSafeEqualStr(s.email, rec.email) ||
       !timingSafeEqualStr(s.token, rec.sessionToken)
     ) {
       sessionStorage.removeItem(SESSION_KEY);
       return null;
     }
-    return { email: s.email, expires: s.expires };
+    return { email: s.email, expires: s.expires, role: "super_admin" };
   } catch {
     return null;
   }
 }
 
 export function logout(): void {
+  const cur = getSession();
   const d = loadData();
-  audit(d, "logout", "auth", "Super Admin signed out");
+  audit(d, "logout", "auth", `${cur?.email ?? "Administrator"} signed out`);
+  if (cur) {
+    const staffAcct = (d.staff ?? []).find((st) => st.email.toLowerCase() === cur.email.toLowerCase());
+    if (staffAcct) staffAcct.sessionToken = null;
+  }
   try {
     persist();
   } catch {
     /* ignore */
   }
   const rec = readAuth();
-  if (rec) {
+  if (rec && (!cur || timingSafeEqualStr(cur.email.toLowerCase(), rec.email.toLowerCase()))) {
     rec.sessionToken = null;
     try {
       localStorage.setItem(AUTH_KEY, JSON.stringify(rec));
@@ -589,6 +834,27 @@ export function setListingStatus(id: string, status: Listing["status"]): Result 
       l.updatedAt = nowIso();
       l.history.unshift({ at: l.updatedAt, actor: currentActor(), action: `status:${status}`, note: `Listing ${status}` });
       audit(d, `listing.${status}`, "listing", l.name);
+    }),
+  );
+}
+
+export function bulkSetListingStatus(ids: string[], status: Listing["status"]): Result {
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  if (uniqueIds.length === 0) return { ok: false, error: "Select at least one institution first." };
+  return attempt(() =>
+    requireRole("edit") ?? commit((d) => {
+      const now = nowIso();
+      let updated = 0;
+      for (const id of uniqueIds) {
+        const l = d.listings.find((x) => x.id === id);
+        if (!l || l.status === status) continue;
+        l.status = status;
+        l.updatedAt = now;
+        l.history.unshift({ at: now, actor: currentActor(), action: `status:${status}`, note: `Bulk status set to ${status}` });
+        updated += 1;
+      }
+      if (updated === 0) throw new Error("Selected records already have that status.");
+      audit(d, `listing.bulk_${status}`, "listing", `${updated} organization(s) set to ${status}`);
     }),
   );
 }
@@ -788,7 +1054,7 @@ export function getListingVerificationMeta(slug: string) {
   if (!l) return null;
   return {
     verification: l.verification,
-    featured: l.featured,
+    featured: l.featured || institutionPlanLimits(l.id).featuredPlacement,
     whatsapp: l.whatsapp,
     email: l.email,
     studentSupport: l.studentSupport ?? "",
@@ -956,7 +1222,7 @@ export function deleteProgram(id: number): Result {
 }
 
 /* ------------------------------------------------------------------ */
-/* Academic resources (Phase 1.3 — source & review gates)               */
+/* Academic resources (Phase 1.3 : source & review gates)               */
 /* ------------------------------------------------------------------ */
 export function setSubjects(items: string[]): Result {
   const clean = [...new Set(items.map((s) => s.trim()).filter(Boolean))].sort();
@@ -1149,8 +1415,1237 @@ export function saveShortCourse(id: number | null, input: Omit<AdminShortCourse,
 }
 
 /* ------------------------------------------------------------------ */
+/* Institution accounts, subscriptions and profile submissions            */
+const INSTITUTION_SESSION_KEY = "saras:institution:session:v1";
+const INSTITUTION_SESSION_MS = 8 * 60 * 60 * 1000;
+const INVITATION_MS = 48 * 60 * 60 * 1000;
+
+export type InstitutionSession = { email: string; accountId: string; institutionId: string; expires: number };
+
+function readInstitutionSession(): InstitutionSession | null {
+  try {
+    const raw = sessionStorage.getItem(INSTITUTION_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as InstitutionSession;
+    const account = (loadData().institutionAccounts ?? []).find((item) => item.id === parsed.accountId);
+    if (
+      !parsed?.expires || parsed.expires < Date.now() || !account || account.status !== "active" ||
+      account.institutionId !== parsed.institutionId || account.email !== parsed.email
+    ) {
+      sessionStorage.removeItem(INSTITUTION_SESSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeInstitutionSession(session: InstitutionSession | null): void {
+  try {
+    if (session) sessionStorage.setItem(INSTITUTION_SESSION_KEY, JSON.stringify(session));
+    else sessionStorage.removeItem(INSTITUTION_SESSION_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function getInstitutionSession(): InstitutionSession | null {
+  return readInstitutionSession();
+}
+
+export function listInstitutionAccounts(): InstitutionAccount[] {
+  return loadData().institutionAccounts ?? [];
+}
+
+/** Accounts that may act for a given institution (active, not revoked). */
+export function accountsForInstitution(institutionId: string): InstitutionAccount[] {
+  return listInstitutionAccounts().filter((a) => a.institutionId === institutionId && a.status === "active");
+}
+
+export async function inviteInstitutionAccount(input: {
+  institutionId: string;
+  email: string;
+  role: InstitutionAccountRole;
+}): Promise<{ ok: boolean; error?: string; token?: string; email?: string }> {
+  try {
+    requireRole("manage");
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Administrator access required." };
+  }
+  const email = input.email.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, error: "Enter a valid official email address." };
+  const d = loadData();
+  const listing = d.listings.find((l) => l.id === input.institutionId);
+  if (!listing || !["college", "school", "preschool", "university"].includes(listing.kind)) {
+    return { ok: false, error: "Choose a college, school, preschool or university." };
+  }
+  if (input.role !== "owner" && input.role !== "manager") return { ok: false, error: "Choose an account role." };
+  if (!d.institutionAccounts) d.institutionAccounts = [];
+  const existing = d.institutionAccounts.find((a) => a.email === email);
+  const canReinvite = existing && (existing.status === "revoked" ||
+    (existing.status === "invited" && (!existing.inviteExpiresAt || Date.parse(existing.inviteExpiresAt) < Date.now())));
+  if (existing && !canReinvite) {
+    return { ok: false, error: "This email already has an account or a pending invitation." };
+  }
+  const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+  const account: InstitutionAccount = {
+    id: existing?.id ?? uid("acct"),
+    institutionId: input.institutionId,
+    email,
+    role: input.role,
+    status: "invited",
+    inviteToken: token,
+    invitedAt: nowIso(),
+    inviteExpiresAt: new Date(Date.now() + INVITATION_MS).toISOString(),
+    activatedAt: null,
+    lastLoginAt: null,
+    salt: null,
+    hash: null,
+    iter: 0,
+  };
+  const previous = existing ? { ...existing } : null;
+  if (existing) Object.assign(existing, account);
+  else d.institutionAccounts.push(account);
+  audit(d, canReinvite ? "institution.reinvited" : "institution.invited", "institution_account", `${email} for ${listing.name}`);
+  try {
+    persist();
+  } catch {
+    if (existing && previous) Object.assign(existing, previous);
+    else d.institutionAccounts.pop();
+    d.audit.shift();
+    return { ok: false, error: "Could not save the invitation. Browser storage may be full." };
+  }
+  notify();
+  return { ok: true, token, email };
+}
+
+export async function activateInstitutionAccount(token: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  const d = loadData();
+  const account = (d.institutionAccounts ?? []).find((a) => a.inviteToken && a.inviteToken === token);
+  if (!account) return { ok: false, error: "This invitation link is not valid. Ask the SARAS administrator to resend it." };
+  if (account.status !== "invited") return { ok: false, error: "This invitation is no longer available. Contact SARAS." };
+  if (Date.parse(account.inviteExpiresAt ?? new Date(Date.parse(account.invitedAt) + INVITATION_MS).toISOString()) < Date.now()) {
+    return { ok: false, error: "This invitation expired. Ask SARAS for a new one." };
+  }
+  const weak = validatePasswordStrength(password);
+  if (weak) return { ok: false, error: weak };
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await deriveHash(password, salt, PBKDF2_ITER);
+  const previous = { ...account };
+  account.salt = b64(salt);
+  account.hash = hash;
+  account.iter = PBKDF2_ITER;
+  account.status = "active";
+  account.activatedAt = nowIso();
+  account.inviteToken = null;
+  audit(d, "institution.activated", "institution_account", account.email);
+  try {
+    persist();
+  } catch {
+    Object.assign(account, previous);
+    d.audit.shift();
+    return { ok: false, error: "Could not save the account. Browser storage may be full." };
+  }
+  notify();
+  startInstitutionSession(account);
+  return { ok: true };
+}
+
+export async function institutionLogin(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  const d = loadData();
+  const account = (d.institutionAccounts ?? []).find((a) => a.email === email.trim().toLowerCase());
+  if (!account) return { ok: false, error: "No institution account uses this email address." };
+  if (account.status === "revoked") return { ok: false, error: "This account has been revoked by the SARAS administrator." };
+  if (account.status === "suspended") return { ok: false, error: "This account is suspended. Contact the SARAS administrator." };
+  if (account.status === "invited") return { ok: false, error: "This invitation has not been activated yet. Use the setup link sent to your email." };
+  if (!account.salt || !account.hash) return { ok: false, error: "This account has no password set. Ask the administrator to resend the invitation." };
+  const hash = await deriveHash(password, unb64(account.salt), account.iter);
+  if (!timingSafeEqualStr(hash, account.hash)) return { ok: false, error: "The password is not correct." };
+  const previousLogin = account.lastLoginAt;
+  account.lastLoginAt = nowIso();
+  audit(d, "institution.login", "institution_account", account.email);
+  try {
+    persist();
+  } catch {
+    account.lastLoginAt = previousLogin;
+    d.audit.shift();
+    return { ok: false, error: "Sign-in could not be stored in this browser. Please try again." };
+  }
+  notify();
+  startInstitutionSession(account);
+  return { ok: true };
+}
+
+function startInstitutionSession(account: InstitutionAccount): void {
+  writeInstitutionSession({
+    email: account.email,
+    accountId: account.id,
+    institutionId: account.institutionId,
+    expires: Date.now() + INSTITUTION_SESSION_MS,
+  });
+}
+
+export function institutionLogout(): void {
+  writeInstitutionSession(null);
+}
+
+export async function changeInstitutionPassword(currentPassword: string, nextPassword: string): Promise<Result> {
+  const session = readInstitutionSession();
+  if (!session) return { ok: false, error: "Sign in to your institution account first." };
+  const d = loadData();
+  const account = (d.institutionAccounts ?? []).find((a) => a.id === session.accountId && a.status === "active");
+  if (!account || !account.salt || !account.hash) return { ok: false, error: "Institution account not found." };
+  const curHash = await deriveHash(currentPassword, unb64(account.salt), account.iter || PBKDF2_ITER);
+  if (!timingSafeEqualStr(curHash, account.hash)) return { ok: false, error: "Current password is not correct." };
+  const weak = validatePasswordStrength(nextPassword);
+  if (weak) return { ok: false, error: weak };
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const nextHash = await deriveHash(nextPassword, salt, PBKDF2_ITER);
+  const prev = { salt: account.salt, hash: account.hash, iter: account.iter };
+  account.salt = b64(salt);
+  account.hash = nextHash;
+  account.iter = PBKDF2_ITER;
+  audit(d, "institution.password_changed", "institution_account", account.email);
+  try {
+    persist();
+  } catch {
+    account.salt = prev.salt;
+    account.hash = prev.hash;
+    account.iter = prev.iter;
+    d.audit.shift();
+    return { ok: false, error: "Could not save the new password." };
+  }
+  notify();
+  return { ok: true };
+}
+
+/* --------------- Self-service Institution Registration ----------------- */
+export const REGISTRATION_STATUS_LABEL: Record<InstitutionRegistrationStatus, string> = {
+  draft: "Draft",
+  submitted: "Submitted",
+  under_review: "Under Review",
+  more_info_required: "More Information Required",
+  approved: "Approved",
+  rejected: "Rejected",
+  suspended: "Suspended",
+};
+
+export type ClaimableInstitutionSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  kind: "school" | "college" | "university" | "preschool";
+  district: string;
+  locality: string;
+  instituteType: string;
+  hasActiveOwner: boolean;
+  hasPendingClaim: boolean;
+};
+
+/** Category-strict directory search used before an institution submits a registration request. */
+export function searchClaimableInstitutions(
+  kind: "school" | "college" | "university" | "preschool",
+  query: string,
+): ClaimableInstitutionSummary[] {
+  const d = loadData();
+  const q = query.trim().toLowerCase();
+  const activeAccounts = new Set(
+    (d.institutionAccounts ?? [])
+      .filter((a) => a.status === "active" || a.status === "invited")
+      .map((a) => a.institutionId),
+  );
+  const pendingClaims = new Set(
+    (d.registrationRequests ?? [])
+      .filter((r) => r.targetListingId && ["submitted", "under_review", "more_info_required"].includes(r.status))
+      .map((r) => r.targetListingId as string),
+  );
+
+  return d.listings
+    .filter((l) => l.kind === kind && l.status !== "archived" && l.verification.status !== "sample")
+    .filter((l) => !q || `${l.name} ${l.district} ${l.locality}`.toLowerCase().includes(q))
+    .slice(0, 12)
+    .map((l) => ({
+      id: l.id,
+      name: l.name,
+      slug: l.slug,
+      kind,
+      district: l.district,
+      locality: l.locality,
+      instituteType: l.instituteType,
+      hasActiveOwner: activeAccounts.has(l.id),
+      hasPendingClaim: pendingClaims.has(l.id),
+    }));
+}
+
+export type PublicRegistrationInput = {
+  kind: "school" | "college" | "university" | "preschool";
+  requestMode: "claim_existing" | "new_listing";
+  targetListingId?: string | null;
+  institutionName: string;
+  instituteType: string;
+  province: string;
+  district: string;
+  locality: string;
+  address: string;
+  website: string;
+  officialEmail: string;
+  phone: string;
+  repName: string;
+  repDesignation: string;
+  repEmail: string;
+  repPhone: string;
+  password: string;
+  evidenceSummary: string;
+  evidenceDocName?: string;
+  evidenceDocDataUrl?: string | null;
+  consent: boolean;
+  submitNow: boolean;
+};
+
+export type SanitizedRegistrationView = Omit<InstitutionRegistrationRequest, "salt" | "hash" | "iter">;
+
+function stripRegSecret(r: InstitutionRegistrationRequest): SanitizedRegistrationView {
+  const { salt: _s, hash: _h, iter: _i, ...safe } = r;
+  return safe;
+}
+
+export async function saveOrSubmitInstitutionRegistration(
+  input: PublicRegistrationInput,
+): Promise<{ ok: boolean; error?: string; id?: string; status?: InstitutionRegistrationStatus }> {
+  if (!["school", "college", "university", "preschool"].includes(input.kind)) {
+    return { ok: false, error: "Select School, College, University or Preschool." };
+  }
+  const repEmail = input.repEmail.trim().toLowerCase();
+  const officialEmail = input.officialEmail.trim().toLowerCase();
+  if (!EMAIL_RE.test(repEmail)) return { ok: false, error: "Enter a valid email address for the authorized representative." };
+  if (officialEmail && !EMAIL_RE.test(officialEmail)) return { ok: false, error: "Enter a valid official institution email address." };
+  const weak = validatePasswordStrength(input.password);
+  if (weak) return { ok: false, error: weak };
+  if (!input.repName.trim() || !input.repDesignation.trim()) {
+    return { ok: false, error: "Enter the representative's full name and designation." };
+  }
+  if (input.phone.trim() && !PHONE_RE.test(input.phone.trim())) return { ok: false, error: "Enter a valid institution phone number." };
+  if (input.repPhone.trim() && !PHONE_RE.test(input.repPhone.trim())) return { ok: false, error: "Enter a valid representative phone number." };
+  if (input.website.trim() && !HTTP_RE.test(input.website.trim())) return { ok: false, error: "Official website must start with https:// or http://." };
+  if (input.district && !ALL_DISTRICTS.includes(input.district)) return { ok: false, error: "Choose a valid district in Nepal." };
+  if (!input.consent) return { ok: false, error: "Accept the Terms & Conditions and Privacy Policy before saving." };
+
+  const d = loadData();
+  if (!d.registrationRequests) d.registrationRequests = [];
+
+  if ((d.institutionAccounts ?? []).some((a) => a.email === repEmail && a.status !== "revoked")) {
+    return { ok: false, error: "An institution account already exists for this representative email. Sign in at the Institution Portal." };
+  }
+  if (d.registrationRequests.some((r) => r.repEmail === repEmail && !["rejected", "approved"].includes(r.status))) {
+    return { ok: false, error: "An active or draft registration already exists for this email. Use Check Application Status to view or update it." };
+  }
+
+  let resolvedInstitutionName = input.institutionName.trim();
+  const targetId = input.requestMode === "claim_existing" ? (input.targetListingId?.trim() || null) : null;
+
+  if (input.requestMode === "claim_existing") {
+    if (!targetId) return { ok: false, error: "Select the existing SARAS institution listing you are requesting access to." };
+    const target = d.listings.find((l) => l.id === targetId && l.kind === input.kind);
+    if (!target) return { ok: false, error: "Selected institution does not match the chosen category." };
+    resolvedInstitutionName = target.name;
+    if ((d.institutionAccounts ?? []).some((a) => a.institutionId === target.id && (a.status === "active" || a.status === "invited"))) {
+      return { ok: false, error: "This institution already has an assigned account. Contact SARAS support if leadership has changed." };
+    }
+    if (d.registrationRequests.some((r) => r.targetListingId === target.id && ["submitted", "under_review", "more_info_required"].includes(r.status))) {
+      return { ok: false, error: "A claim for this institution is already awaiting Super Admin review." };
+    }
+  } else {
+    if (!resolvedInstitutionName) return { ok: false, error: "Institution name is required." };
+    if (!input.district) return { ok: false, error: "Select the district where the institution is located." };
+    const dupListing = d.listings.find(
+      (l) =>
+        l.kind === input.kind &&
+        l.name.trim().toLowerCase() === resolvedInstitutionName.toLowerCase() &&
+        (!l.district || l.district.toLowerCase() === input.district.toLowerCase()),
+    );
+    if (dupListing) {
+      return {
+        ok: false,
+        error: `"${dupListing.name}" is already listed on SARAS. Switch to "Claim existing listing" instead of creating a duplicate.`,
+      };
+    }
+    const dupReq = d.registrationRequests.find(
+      (r) =>
+        r.requestMode === "new_listing" &&
+        r.kind === input.kind &&
+        r.institutionName.trim().toLowerCase() === resolvedInstitutionName.toLowerCase() &&
+        r.district.toLowerCase() === input.district.toLowerCase() &&
+        ["submitted", "under_review", "more_info_required"].includes(r.status),
+    );
+    if (dupReq) {
+      return { ok: false, error: "A registration request for this institution is already under review." };
+    }
+  }
+
+  if (input.submitNow) {
+    if (!officialEmail) return { ok: false, error: "Official institution email is required before submitting for review." };
+    if (!input.evidenceSummary.trim() && !input.evidenceDocDataUrl) {
+      return { ok: false, error: "Provide authorization evidence (reference details or uploaded authorization letter) before submitting." };
+    }
+  }
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await deriveHash(input.password, salt, PBKDF2_ITER);
+  const now = nowIso();
+  const status: InstitutionRegistrationStatus = input.submitNow ? "submitted" : "draft";
+  const regId = `REG-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  const rec: InstitutionRegistrationRequest = {
+    id: regId,
+    kind: input.kind,
+    requestMode: input.requestMode,
+    targetListingId: targetId,
+    institutionName: resolvedInstitutionName,
+    instituteType: input.instituteType.trim(),
+    province: input.province.trim(),
+    district: input.district.trim(),
+    locality: input.locality.trim(),
+    address: input.address.trim(),
+    website: input.website.trim(),
+    officialEmail,
+    phone: input.phone.trim(),
+    repName: input.repName.trim(),
+    repDesignation: input.repDesignation.trim(),
+    repEmail,
+    repPhone: input.repPhone.trim(),
+    salt: b64(salt),
+    hash,
+    iter: PBKDF2_ITER,
+    evidenceSummary: input.evidenceSummary.trim(),
+    evidenceDocName: (input.evidenceDocName ?? "").trim(),
+    evidenceDocDataUrl: input.evidenceDocDataUrl ?? null,
+    termsAcceptedAt: now,
+    status,
+    adminNote: "",
+    assignedAccountId: null,
+    history: [
+      {
+        at: now,
+        actor: repEmail,
+        status,
+        note: status === "submitted" ? "Application submitted for Super Admin review" : "Application saved as draft",
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  d.registrationRequests.unshift(rec);
+  audit(d, `registration.${status}`, "institution_registration", `${resolvedInstitutionName} (${repEmail})`);
+  try {
+    persist();
+  } catch {
+    d.registrationRequests.shift();
+    d.audit.shift();
+    return { ok: false, error: "Could not store registration. Remove large attachments and try again." };
+  }
+  notify();
+  return { ok: true, id: regId, status };
+}
+
+export async function lookupInstitutionRegistration(
+  email: string,
+  password: string,
+): Promise<{ ok: boolean; error?: string; items?: SanitizedRegistrationView[] }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!EMAIL_RE.test(cleanEmail) || !password) return { ok: false, error: "Enter your representative email and password." };
+  const matches = (loadData().registrationRequests ?? []).filter((r) => r.repEmail === cleanEmail);
+  if (matches.length === 0) return { ok: false, error: "No registration application was found for that email address." };
+  const verified: SanitizedRegistrationView[] = [];
+  for (const r of matches) {
+    if (!r.salt || !r.hash) continue;
+    const h = await deriveHash(password, unb64(r.salt), r.iter || PBKDF2_ITER);
+    if (timingSafeEqualStr(h, r.hash)) verified.push(stripRegSecret(r));
+  }
+  if (verified.length === 0) return { ok: false, error: "Incorrect password for this registration application." };
+  return { ok: true, items: verified };
+}
+
+export async function updateInstitutionRegistrationByApplicant(
+  id: string,
+  email: string,
+  password: string,
+  patch: {
+    website?: string;
+    officialEmail?: string;
+    phone?: string;
+    address?: string;
+    locality?: string;
+    repName?: string;
+    repDesignation?: string;
+    repPhone?: string;
+    evidenceSummary?: string;
+    evidenceDocName?: string;
+    evidenceDocDataUrl?: string | null;
+  },
+  submitNow: boolean,
+): Promise<{ ok: boolean; error?: string; item?: SanitizedRegistrationView }> {
+  const d = loadData();
+  const req = (d.registrationRequests ?? []).find((r) => r.id === id && r.repEmail === email.trim().toLowerCase());
+  if (!req || !req.salt || !req.hash) return { ok: false, error: "Registration application not found." };
+  const h = await deriveHash(password, unb64(req.salt), req.iter || PBKDF2_ITER);
+  if (!timingSafeEqualStr(h, req.hash)) return { ok: false, error: "Password verification failed." };
+  if (req.status !== "draft" && req.status !== "more_info_required") {
+    return { ok: false, error: `Applications in "${REGISTRATION_STATUS_LABEL[req.status]}" status cannot be edited.` };
+  }
+  if (patch.website !== undefined && patch.website.trim() && !HTTP_RE.test(patch.website.trim())) {
+    return { ok: false, error: "Official website must start with https:// or http://." };
+  }
+  if (patch.officialEmail !== undefined && patch.officialEmail.trim() && !EMAIL_RE.test(patch.officialEmail.trim())) {
+    return { ok: false, error: "Enter a valid official email address." };
+  }
+
+  const nextOfficialEmail = patch.officialEmail !== undefined ? patch.officialEmail.trim().toLowerCase() : req.officialEmail;
+  const nextEvidence = patch.evidenceSummary !== undefined ? patch.evidenceSummary.trim() : req.evidenceSummary;
+  const nextDoc = patch.evidenceDocDataUrl !== undefined ? patch.evidenceDocDataUrl : req.evidenceDocDataUrl;
+
+  if (submitNow) {
+    if (!nextOfficialEmail) return { ok: false, error: "Official institution email is required before submitting." };
+    if (!nextEvidence && !nextDoc) return { ok: false, error: "Provide authorization evidence before submitting." };
+  }
+
+  const snapshot = { ...req, history: [...req.history] };
+  if (patch.website !== undefined) req.website = patch.website.trim();
+  req.officialEmail = nextOfficialEmail;
+  if (patch.phone !== undefined) req.phone = patch.phone.trim();
+  if (patch.address !== undefined) req.address = patch.address.trim();
+  if (patch.locality !== undefined) req.locality = patch.locality.trim();
+  if (patch.repName !== undefined && patch.repName.trim()) req.repName = patch.repName.trim();
+  if (patch.repDesignation !== undefined && patch.repDesignation.trim()) req.repDesignation = patch.repDesignation.trim();
+  if (patch.repPhone !== undefined) req.repPhone = patch.repPhone.trim();
+  req.evidenceSummary = nextEvidence;
+  if (patch.evidenceDocName !== undefined) req.evidenceDocName = patch.evidenceDocName.trim();
+  req.evidenceDocDataUrl = nextDoc;
+
+  const nextStatus: InstitutionRegistrationStatus = submitNow ? "submitted" : "draft";
+  req.status = nextStatus;
+  req.updatedAt = nowIso();
+  req.history.unshift({
+    at: req.updatedAt,
+    actor: req.repEmail,
+    status: nextStatus,
+    note: submitNow ? "Updated details and submitted for Super Admin review" : "Saved updated draft",
+  });
+  audit(d, `registration.${submitNow ? "resubmitted" : "draft_updated"}`, "institution_registration", `${req.institutionName} (${req.id})`);
+  try {
+    persist();
+  } catch {
+    Object.assign(req, snapshot);
+    d.audit.shift();
+    return { ok: false, error: "Could not save changes." };
+  }
+  notify();
+  return { ok: true, item: stripRegSecret(req) };
+}
+
+export function listRegistrationRequests(status?: InstitutionRegistrationStatus): SanitizedRegistrationView[] {
+  const rows = loadData().registrationRequests ?? [];
+  return (status ? rows.filter((r) => r.status === status) : rows).map(stripRegSecret);
+}
+
+/**
+ * Super Admin / Institution Manager review workflow for registration applications.
+ * Approval activates an InstitutionAccount for the assigned institution and NEVER
+ * automatically awards an institutional verification badge or auto-publishes a new listing.
+ */
+export function reviewRegistrationRequest(
+  id: string,
+  decision: Exclude<InstitutionRegistrationStatus, "draft" | "submitted">,
+  opts?: { note?: string; targetListingId?: string | null },
+): Result {
+  return attempt(() => {
+    if (!getSession()) throw new Error("Please sign in as Super Admin to continue.");
+    if (!canPerformDomainAction(currentRole(), "institutions", "approve")) {
+      throw new Error("Your role cannot review institution registrations.");
+    }
+    commit((d) => {
+      const req = (d.registrationRequests ?? []).find((r) => r.id === id);
+      if (!req) throw new Error("Registration request not found.");
+      const note = (opts?.note ?? "").trim();
+      if ((decision === "more_info_required" || decision === "rejected") && !note) {
+        throw new Error(
+          decision === "more_info_required"
+            ? "Explain what additional information or document the institution needs to provide."
+            : "Provide a clear reason before rejecting an application.",
+        );
+      }
+
+      const now = nowIso();
+      if (decision === "approved") {
+        if (req.status === "approved") throw new Error("This application has already been approved.");
+        let listingId = opts?.targetListingId?.trim() || req.targetListingId;
+        if (listingId) {
+          const target = d.listings.find((l) => l.id === listingId);
+          if (!target) throw new Error("Assigned institution listing was not found.");
+          if (target.kind !== req.kind) throw new Error("Assigned listing category does not match the application category.");
+        } else {
+          const slug = uniqueSlug(d, req.institutionName);
+          const num = d.seq++;
+          listingId = uid("org");
+          const createdListing: Listing = {
+            id: listingId,
+            num,
+            kind: req.kind,
+            name: req.institutionName,
+            slug,
+            category: "",
+            levels: req.kind === "college" ? ["College"] : req.kind === "school" || req.kind === "preschool" ? ["School"] : undefined,
+            schoolCategories: req.kind === "preschool" ? ["Montessori", "Pre-Primary"] : req.kind === "school" ? ["Secondary", "Higher Secondary"] : [],
+            instituteType: req.instituteType || "Private",
+            establishedYear: null,
+            province: req.province,
+            district: req.district,
+            locality: req.locality,
+            address: req.address,
+            phones: req.phone ? [req.phone] : [],
+            whatsapp: "",
+            email: req.officialEmail,
+            website: req.website,
+            mapUrl: "",
+            logo: null,
+            image: null,
+            bannerImage: null,
+            gallery: [],
+            description: "",
+            courses: [],
+            universityIds: [],
+            degreeIds: [],
+            programIds: [],
+            admissions: "",
+            scholarships: "",
+            facilities: "",
+            studentSupport: "",
+            status: "draft",
+            featured: false,
+            verification: {
+              status: "unverified",
+              source: "",
+              sourceUrl: "",
+              verifiedAt: null,
+              lastReviewedAt: null,
+              expiresAt: null,
+              notes: "Created from approved registration request; institutional verification requires separate evidence review.",
+              documents: [],
+            },
+            history: [{ at: now, actor: currentActor(), action: "created", note: `Created as draft from registration ${req.id}` }],
+            createdAt: now,
+            updatedAt: now,
+          };
+          d.listings.unshift(createdListing);
+        }
+
+        if (!d.institutionAccounts) d.institutionAccounts = [];
+        const existingAcct = d.institutionAccounts.find((a) => a.email === req.repEmail && a.status !== "revoked");
+        if (existingAcct && existingAcct.institutionId !== listingId) {
+          throw new Error("Representative email is already linked to another institution.");
+        }
+        const acctId = existingAcct?.id ?? uid("acct");
+        const acct: InstitutionAccount = {
+          id: acctId,
+          institutionId: listingId,
+          email: req.repEmail,
+          role: "owner",
+          status: "active",
+          inviteToken: null,
+          invitedAt: req.createdAt,
+          activatedAt: now,
+          lastLoginAt: null,
+          salt: req.salt,
+          hash: req.hash,
+          iter: req.iter || PBKDF2_ITER,
+        };
+        if (existingAcct) Object.assign(existingAcct, acct);
+        else d.institutionAccounts.push(acct);
+        req.targetListingId = listingId;
+        req.assignedAccountId = acctId;
+      }
+
+      if (decision === "suspended" && req.assignedAccountId) {
+        const linked = (d.institutionAccounts ?? []).find((a) => a.id === req.assignedAccountId);
+        if (linked) linked.status = "suspended";
+      }
+
+      req.status = decision;
+      req.adminNote = note;
+      req.updatedAt = now;
+      req.history.unshift({
+        at: now,
+        actor: currentActor(),
+        status: decision,
+        note: note || `Marked ${REGISTRATION_STATUS_LABEL[decision]}`,
+      });
+      audit(d, `registration.${decision}`, "institution_registration", `${req.institutionName} (${req.id})`);
+    });
+  });
+}
+
+export function setInstitutionAccountStatus(id: string, status: InstitutionAccount["status"]): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const account = (d.institutionAccounts ?? []).find((a) => a.id === id);
+      if (!account) throw new Error("Account not found.");
+      account.status = status;
+      if (status !== "invited") account.inviteToken = null;
+      const listing = d.listings.find((l) => l.id === account.institutionId);
+      audit(d, `institution.${status}`, "institution_account", `${account.email}${listing ? ` (${listing.name})` : ""}`);
+    }),
+  );
+}
+
+/* ------------------------------ Subscriptions --------------------------- */
+function addDays(iso: string, days: number): string {
+  const base = new Date(`${iso}T00:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
+export function daysBetween(from: string, to: string): number {
+  const a = new Date(`${from}T00:00:00Z`).getTime();
+  const b = new Date(`${to}T00:00:00Z`).getTime();
+  return Math.round((b - a) / 86400000);
+}
+
+export function subscriptionPlans(): SubscriptionPlan[] {
+  const plans = loadData().subscriptionPlans ?? [];
+  return plans.length > 0 ? plans : [];
+}
+
+export function getSubscriptionPlan(id: SubscriptionPlanId): SubscriptionPlan | undefined {
+  return subscriptionPlans().find((p) => p.id === id);
+}
+
+/** Live status for a subscription, recomputed from its dates. */
+export function computeSubscriptionStatus(sub: Subscription, today = todayStr()): SubscriptionStatus {
+  if (sub.status === "suspended" || sub.status === "cancelled") return sub.status;
+  if (sub.expiryDate < today) return "expired";
+  if (daysBetween(today, sub.expiryDate) <= 30) return "expiring_soon";
+  return "active";
+}
+
+export function subscriptionRemainingDays(sub: Subscription | undefined, today = todayStr()): number {
+  if (!sub) return 0;
+  return Math.max(0, daysBetween(today, sub.expiryDate));
+}
+
+export function subscriptionFor(institutionId: string): Subscription | undefined {
+  const subs = loadData().subscriptions ?? [];
+  return subs.filter((s) => s.institutionId === institutionId).at(-1);
+}
+
+/**
+ * Activates a subscription. When the institution already holds a live subscription the new
+ * period is added to the existing expiry date, so remaining days are never lost. An expired
+ * or cancelled subscription starts a fresh period from today.
+ */
+export function activateSubscription(input: {
+  institutionId: string;
+  planId: SubscriptionPlanId;
+  days: number;
+  priceNpr?: number;
+  notes?: string;
+  startDate?: string;
+}): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      if (!Number.isSafeInteger(input.days) || input.days < 1 || input.days > 36500) {
+        throw new Error("Duration must be between 1 and 36,500 days.");
+      }
+      if (!d.listings.some((l) => l.id === input.institutionId && ["college", "school", "preschool", "university"].includes(l.kind))) {
+        throw new Error("Choose an existing institution.");
+      }
+      if (!(d.subscriptionPlans ?? []).some((p) => p.id === input.planId && p.active)) throw new Error("Choose an available plan.");
+      if (input.priceNpr !== undefined && (!Number.isFinite(input.priceNpr) || input.priceNpr < 0)) throw new Error("Enter a valid amount.");
+      const days = input.days;
+      const today = todayStr();
+      const existing = (d.subscriptions ?? []).filter((s) => s.institutionId === input.institutionId).at(-1);
+      const live = existing && ["active", "expiring_soon"].includes(computeSubscriptionStatus(existing, today));
+      const startDate = input.startDate?.trim() || today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || Number.isNaN(Date.parse(`${startDate}T00:00:00Z`))) {
+        throw new Error("Enter a valid start date.");
+      }
+      const expiryDate = live && existing ? addDays(existing.expiryDate, days) : addDays(startDate, days);
+      const price = input.priceNpr ?? getSubscriptionPlan(input.planId)?.priceNpr ?? 0;
+      if (!d.subscriptions) d.subscriptions = [];
+      if (!d.subscriptionHistory) d.subscriptionHistory = [];
+
+      let subscription: Subscription;
+      const previousPlan = existing?.planId ?? null;
+      if (existing && live) {
+        existing.planId = input.planId;
+        existing.expiryDate = expiryDate;
+        existing.days = days;
+        existing.priceNpr = price;
+        existing.status = "active";
+        existing.notes = input.notes?.trim() ?? existing.notes;
+        subscription = existing;
+      } else {
+        subscription = {
+          id: uid("sub"),
+          institutionId: input.institutionId,
+          planId: input.planId,
+          status: "active",
+          startDate,
+          expiryDate,
+          days,
+          priceNpr: price,
+          notes: input.notes?.trim() ?? "",
+          createdBy: currentActor(),
+          createdAt: nowIso(),
+        };
+        d.subscriptions.push(subscription);
+      }
+      const history: SubscriptionHistoryEntry = {
+        id: uid("subhist"),
+        subscriptionId: subscription.id,
+        institutionId: input.institutionId,
+        action: existing && live ? "renewed" : "activated",
+        fromPlanId: previousPlan,
+        toPlanId: input.planId,
+        days,
+        startDate,
+        expiryDate,
+        priceNpr: price,
+        note: input.notes?.trim() ?? "",
+        actor: currentActor(),
+        at: nowIso(),
+      };
+      d.subscriptionHistory.unshift(history);
+      const listing = d.listings.find((l) => l.id === input.institutionId);
+      audit(d, `subscription.${history.action}`, "subscription", `${listing?.name ?? input.institutionId}: ${input.planId} until ${expiryDate}`);
+    }),
+  );
+}
+
+/** Renews an existing subscription, adding the chosen number of days to the current expiry. */
+export function renewSubscription(input: { institutionId: string; planId?: SubscriptionPlanId; days: number; priceNpr?: number; notes?: string }): Result {
+  const sub = subscriptionFor(input.institutionId);
+  if (!sub) return { ok: false, error: "This institution has no subscription yet. Activate one first." };
+  return activateSubscription({
+    institutionId: input.institutionId,
+    planId: input.planId ?? sub.planId,
+    days: input.days,
+    priceNpr: input.priceNpr,
+    notes: input.notes,
+  });
+}
+
+/** Changes the plan without touching the current period. */
+export function changeSubscriptionPlan(institutionId: string, planId: SubscriptionPlanId, note = ""): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const sub = (d.subscriptions ?? []).filter((s) => s.institutionId === institutionId).at(-1);
+      if (!sub) throw new Error("This institution has no subscription yet.");
+      const fromPlanId = sub.planId;
+      if (fromPlanId === planId) throw new Error("The institution already holds this plan.");
+      sub.planId = planId;
+      sub.status = computeSubscriptionStatus(sub);
+      if (!d.subscriptionHistory) d.subscriptionHistory = [];
+      d.subscriptionHistory.unshift({
+        id: uid("subhist"),
+        subscriptionId: sub.id,
+        institutionId,
+        action: planOrder(planId) > planOrder(fromPlanId) ? "upgraded" : "downgraded",
+        fromPlanId,
+        toPlanId: planId,
+        days: sub.days,
+        startDate: sub.startDate,
+        expiryDate: sub.expiryDate,
+        priceNpr: sub.priceNpr,
+        note,
+        actor: currentActor(),
+        at: nowIso(),
+      });
+      const listing = d.listings.find((l) => l.id === institutionId);
+      audit(d, "subscription.plan_changed", "subscription", `${listing?.name ?? institutionId}: ${fromPlanId} to ${planId}`);
+    }),
+  );
+}
+
+function planOrder(id: SubscriptionPlanId): number {
+  return id === "standard" ? 1 : id === "medium" ? 2 : 3;
+}
+
+export function setSubscriptionStatus(institutionId: string, status: "active" | "suspended" | "cancelled", note = ""): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const sub = (d.subscriptions ?? []).filter((s) => s.institutionId === institutionId).at(-1);
+      if (!sub) throw new Error("This institution has no subscription yet.");
+      const previous = sub.status;
+      sub.status = status;
+      if (!d.subscriptionHistory) d.subscriptionHistory = [];
+      d.subscriptionHistory.unshift({
+        id: uid("subhist"),
+        subscriptionId: sub.id,
+        institutionId,
+        action: status === "suspended" ? "suspended" : status === "cancelled" ? "cancelled" : "reactivated",
+        fromPlanId: sub.planId,
+        toPlanId: sub.planId,
+        days: sub.days,
+        startDate: sub.startDate,
+        expiryDate: sub.expiryDate,
+        priceNpr: sub.priceNpr,
+        note,
+        actor: currentActor(),
+        at: nowIso(),
+      });
+      const listing = d.listings.find((l) => l.id === institutionId);
+      audit(d, `subscription.${status}`, "subscription", `${listing?.name ?? institutionId} (was ${previous})`);
+    }),
+  );
+}
+
+/** Manually adjusts the expiry date, keeping a record of the change. */
+export function adjustSubscriptionExpiry(institutionId: string, expiryDate: string, note = ""): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const sub = (d.subscriptions ?? []).filter((s) => s.institutionId === institutionId).at(-1);
+      if (!sub) throw new Error("This institution has no subscription yet.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) throw new Error("Enter a valid expiry date.");
+      const previous = sub.expiryDate;
+      sub.expiryDate = expiryDate;
+      sub.days = Math.max(0, daysBetween(sub.startDate, expiryDate));
+      sub.status = computeSubscriptionStatus(sub);
+      if (!d.subscriptionHistory) d.subscriptionHistory = [];
+      d.subscriptionHistory.unshift({
+        id: uid("subhist"),
+        subscriptionId: sub.id,
+        institutionId,
+        action: "adjusted",
+        fromPlanId: sub.planId,
+        toPlanId: sub.planId,
+        days: sub.days,
+        startDate: sub.startDate,
+        expiryDate,
+        priceNpr: sub.priceNpr,
+        note: note || `Expiry changed from ${previous}`,
+        actor: currentActor(),
+        at: nowIso(),
+      });
+      audit(d, "subscription.adjusted", "subscription", `${institutionId}: expiry ${previous} to ${expiryDate}`);
+    }),
+  );
+}
+
+export function updateSubscriptionPlan(id: SubscriptionPlanId, input: { name?: string; description?: string; benefits?: string[]; priceNpr?: number; active?: boolean; galleryPhotos?: number; featuredPlacement?: boolean; priorityVisibility?: boolean; promotionalPlacements?: number }): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const plan = (d.subscriptionPlans ?? []).find((p) => p.id === id);
+      if (!plan) throw new Error("Plan not found.");
+      if (input.name !== undefined) plan.name = input.name.trim() || plan.name;
+      if (input.description !== undefined) plan.description = input.description.trim();
+      if (input.benefits !== undefined) plan.benefits = input.benefits.map((b) => b.trim()).filter(Boolean);
+      if (input.priceNpr !== undefined) plan.priceNpr = Math.max(0, Math.round(input.priceNpr));
+      if (input.active !== undefined) plan.active = input.active;
+      if (input.galleryPhotos !== undefined) plan.limits.galleryPhotos = Math.max(0, Math.round(input.galleryPhotos));
+      if (input.featuredPlacement !== undefined) plan.limits.featuredPlacement = input.featuredPlacement;
+      if (input.priorityVisibility !== undefined) plan.limits.priorityVisibility = input.priorityVisibility;
+      if (input.promotionalPlacements !== undefined) plan.limits.promotionalPlacements = Math.max(0, Math.round(input.promotionalPlacements));
+      audit(d, "subscription.plan_updated", "subscription_plan", plan.name);
+    }),
+  );
+}
+
+export function subscriptionHistoryFor(institutionId: string): SubscriptionHistoryEntry[] {
+  return (loadData().subscriptionHistory ?? []).filter((h) => h.institutionId === institutionId);
+}
+
+/* -------------------------- Profile submissions ------------------------- */
+const EDITABLE_PROFILE_FIELDS = new Set([
+  "name", "description", "website", "email", "phones", "address", "admissions", "facilities",
+  "courses", "scholarships", "logo", "bannerImage", "bannerAlt", "gallery", "accreditation",
+  "socialFacebook", "socialInstagram", "socialLinkedin", "logoSize", "logoPosition",
+]);
+
+function validateProfileChanges(institutionId: string, changes: Record<string, unknown>): string | null {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes)) return "Invalid profile changes.";
+  const keys = Object.keys(changes);
+  if (!keys.length || keys.some((key) => !EDITABLE_PROFILE_FIELDS.has(key))) {
+    return "Only profile content can be submitted. Publication, verification and scores are administrator controlled.";
+  }
+  const textFields = ["name", "description", "address", "admissions", "facilities", "scholarships", "bannerAlt", "accreditation"];
+  for (const key of textFields) {
+    if (changes[key] !== undefined && (typeof changes[key] !== "string" || (changes[key] as string).length > 5000)) {
+      return `${key} must be text under 5,000 characters.`;
+    }
+  }
+  if (changes.name !== undefined && !(changes.name as string).trim()) return "Institution name cannot be empty.";
+  for (const key of ["website", "socialFacebook", "socialInstagram", "socialLinkedin"]) {
+    const value = changes[key];
+    if (value !== undefined && (typeof value !== "string" || (value && !/^https:\/\//i.test(value)))) {
+      return `${key} must be an HTTPS link.`;
+    }
+  }
+  if (changes.email !== undefined && (typeof changes.email !== "string" || (changes.email && !EMAIL_RE.test(changes.email)))) {
+    return "Enter a valid contact email.";
+  }
+  if (changes.phones !== undefined && (!Array.isArray(changes.phones) || changes.phones.length > 6 ||
+    changes.phones.some((phone) => typeof phone !== "string" || !PHONE_RE.test(phone)))) return "Enter up to six valid phone numbers.";
+  for (const key of ["logo", "bannerImage"]) {
+    const value = changes[key];
+    if (value !== undefined && value !== null && (typeof value !== "string" || !imageSrc(value))) return `Choose a valid ${key} image.`;
+  }
+  if (changes.logoSize !== undefined && !["small", "medium", "large"].includes(String(changes.logoSize))) return "Choose a valid logo size.";
+  if (changes.logoPosition !== undefined && !["bottom-left", "top-left"].includes(String(changes.logoPosition))) return "Choose a valid logo position.";
+  if (changes.courses !== undefined && (!Array.isArray(changes.courses) || changes.courses.length > 80 ||
+    changes.courses.some((course) => !course || typeof course !== "object" ||
+      typeof course.name !== "string" || !course.name.trim() || course.name.length > 160 ||
+      typeof course.duration !== "string" || course.duration.length > 100 ||
+      typeof course.fee !== "string" || course.fee.length > 100))) return "Enter valid programme names, durations and fees.";
+  if (changes.gallery !== undefined) {
+    if (!Array.isArray(changes.gallery) || changes.gallery.length > institutionPlanLimits(institutionId).galleryPhotos ||
+      changes.gallery.some((photo) => !photo || typeof photo !== "object" || typeof photo.url !== "string" || !imageSrc(photo.url) ||
+        typeof photo.alt !== "string" || photo.alt.length > 240 || typeof photo.caption !== "string" || photo.caption.length > 240 ||
+        typeof photo.category !== "string" || photo.category.length > 80)) {
+      return `The gallery must contain valid images within the ${institutionPlanLimits(institutionId).planName} plan limit.`;
+    }
+  }
+  return null;
+}
+
+export function submitInstitutionProfileChanges(institutionId: string, changes: Record<string, unknown>, _submittedBy: string): Result {
+  const session = readInstitutionSession();
+  if (!session || session.institutionId !== institutionId) {
+    return { ok: false, error: "Sign in with the institution account that owns this profile." };
+  }
+  const validation = validateProfileChanges(institutionId, changes);
+  if (validation) return { ok: false, error: validation };
+  const d = loadData();
+  if (!d.profileSubmissions) d.profileSubmissions = [];
+  const sub: ProfileSubmission = {
+    id: uid("psub"),
+    institutionId,
+    submittedBy: session.email,
+    submittedAt: nowIso(),
+    status: "pending",
+    changes: structuredClone(changes),
+    adminNote: "",
+    reviewedBy: null,
+    reviewedAt: null,
+  };
+  d.profileSubmissions.unshift(sub);
+  audit(d, "institution.submitted_changes", "profile_submission", `${session.email} for ${institutionId}`);
+  try {
+    persist();
+  } catch {
+    d.profileSubmissions.shift();
+    d.audit.shift();
+    return { ok: false, error: "Could not save the submission. Browser storage may be full." };
+  }
+  notify();
+  return { ok: true, id: sub.id };
+}
+
+export function reviewInstitutionSubmission(id: string, decision: "approved" | "changes_requested", adminNote: string): Result {
+  return attempt(() =>
+    requireRole("approve") ?? commit((d) => {
+      const sub = (d.profileSubmissions ?? []).find((s) => s.id === id);
+      if (!sub) throw new Error("Submission not found.");
+      if (sub.status !== "pending") throw new Error("This submission has already been reviewed.");
+      const listing = d.listings.find((l) => l.id === sub.institutionId);
+      if (!listing) throw new Error("Institution not found.");
+      const validation = validateProfileChanges(sub.institutionId, sub.changes);
+      if (validation) throw new Error(validation);
+      sub.status = decision;
+      sub.adminNote = adminNote.trim();
+      sub.reviewedBy = currentActor();
+      sub.reviewedAt = nowIso();
+      if (decision === "approved") {
+        Object.assign(listing, sub.changes);
+        listing.updatedAt = nowIso();
+        listing.history.unshift({ at: nowIso(), actor: currentActor(), action: "edited", note: "Institution submission approved" });
+      }
+      audit(d, `institution.submission_${decision}`, "profile_submission", `${listing.name}`);
+    }),
+  );
+}
+
+export function listProfileSubmissions(status?: ProfileSubmission["status"]): ProfileSubmission[] {
+  const rows = loadData().profileSubmissions ?? [];
+  return status ? rows.filter((s) => s.status === status) : rows;
+}
+
+/* Profile media, gallery and staff accounts                             */
+/** Gallery photographs allowed by the institution's current subscription plan. */
+export function institutionPlanLimits(institutionId: string): { galleryPhotos: number; featuredPlacement: boolean; priorityVisibility: boolean; promotionalPlacements: number; planName: string; planId: SubscriptionPlanId | null } {
+  const sub = subscriptionFor(institutionId);
+  const plan = sub && ["active", "expiring_soon"].includes(computeSubscriptionStatus(sub)) ? getSubscriptionPlan(sub.planId) : undefined;
+  const fallback = getSubscriptionPlan("standard");
+  const limits = plan?.limits ?? fallback?.limits ?? { galleryPhotos: 4, featuredPlacement: false, priorityVisibility: false, promotionalPlacements: 0 };
+  return { ...limits, planName: plan?.name ?? "Standard", planId: plan?.id ?? null };
+}
+
+export function saveInstitutionProfileChanges(
+  institutionId: string,
+  changes: Record<string, unknown>,
+): Result {
+  const session = readInstitutionSession();
+  if (!session || session.institutionId !== institutionId) {
+    return { ok: false, error: "You can only edit the institution profile you are signed in for." };
+  }
+  const d = loadData();
+  const listing = d.listings.find((l) => l.id === institutionId);
+  if (!listing) return { ok: false, error: "Institution not found." };
+  const limits = institutionPlanLimits(institutionId);
+  const gallery = Array.isArray(changes.gallery) ? (changes.gallery as { url?: unknown }[]) : listing.gallery ?? [];
+  if (gallery.length > limits.galleryPhotos) {
+    return { ok: false, error: `Your ${limits.planName} plan includes up to ${limits.galleryPhotos} gallery photographs. Ask the SARAS administrator to upgrade the plan.` };
+  }
+  return submitInstitutionProfileChanges(institutionId, changes, session.email);
+}
+
+export function saveProfileMedia(
+  id: string,
+  input: { bannerImage?: string | null; bannerAlt?: string; gallery?: GalleryImage[]; accreditation?: string; socialFacebook?: string; socialInstagram?: string; socialLinkedin?: string },
+): Result {
+  return attempt(() =>
+    requireRole("edit") ?? commit((d) => {
+      const listing = d.listings.find((l) => l.id === id);
+      if (!listing) throw new Error("Organization not found.");
+      if (input.bannerImage !== undefined) listing.bannerImage = input.bannerImage;
+      if (input.bannerAlt !== undefined) listing.bannerAlt = input.bannerAlt;
+      if (input.gallery !== undefined) listing.gallery = input.gallery.slice(0, 24);
+      if (input.accreditation !== undefined) listing.accreditation = input.accreditation;
+      if (input.socialFacebook !== undefined) listing.socialFacebook = input.socialFacebook;
+      if (input.socialInstagram !== undefined) listing.socialInstagram = input.socialInstagram;
+      if (input.socialLinkedin !== undefined) listing.socialLinkedin = input.socialLinkedin;
+      listing.updatedAt = nowIso();
+      audit(d, "profile.media_updated", "organization", listing.name);
+    }),
+  );
+}
+
+export function addMediaItem(input: Omit<MediaItem, "id" | "createdAt">): Result {
+  return attempt(() =>
+    requireRole("edit") ?? commit((d) => {
+      const item: MediaItem = { ...input, id: uid("media"), createdAt: nowIso() };
+      d.mediaLibrary.unshift(item);
+      audit(d, "media.uploaded", "media", `${item.name} (${item.category})`);
+    }),
+  );
+}
+
+export function removeMediaItem(id: string): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const item = d.mediaLibrary.find((m) => m.id === id);
+      if (!item) throw new Error("Media item not found.");
+      d.mediaLibrary = d.mediaLibrary.filter((m) => m.id !== id);
+      audit(d, "media.removed", "media", item.name);
+    }),
+  );
+}
+
+export function saveStaff(input: { id?: string; name?: string; email: string; role: StaffRole; active: boolean }): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const email = input.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+      if (!d.staff) d.staff = [];
+      const existing = input.id ? d.staff.find((s) => s.id === input.id) : d.staff.find((s) => s.email.toLowerCase() === email);
+      const auth = readAuth();
+      if (auth?.email.toLowerCase() === email) throw new Error("The Super Admin account is managed separately in Settings.");
+      const cleanName = input.name?.trim();
+      if (existing) {
+        Object.assign(existing, {
+          email,
+          role: input.role,
+          active: input.active,
+          ...(cleanName !== undefined ? { name: cleanName } : {}),
+          ...(!input.active ? { sessionToken: null } : {}),
+        });
+        audit(d, "staff.updated", "staff", `${email} (${input.role})`);
+      } else {
+        d.staff.unshift({
+          id: uid("staff"),
+          name: cleanName || undefined,
+          email,
+          role: input.role,
+          active: input.active,
+          createdAt: nowIso(),
+          lastLoginAt: null,
+        });
+        audit(d, "staff.created", "staff", `${email} (${input.role})`);
+      }
+    }),
+  );
+}
+
+export async function setStaffPassword(id: string, password: string): Promise<Result> {
+  try {
+    requireRole("manage");
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Super Admin access required." };
+  }
+  const weak = validatePasswordStrength(password);
+  if (weak) return { ok: false, error: weak };
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await deriveHash(password, salt, PBKDF2_ITER);
+  return attempt(() =>
+    commit((d) => {
+      const account = d.staff?.find((s) => s.id === id);
+      if (!account) throw new Error("Staff account not found.");
+      account.salt = b64(salt);
+      account.hash = hash;
+      account.iter = PBKDF2_ITER;
+      account.failed = 0;
+      account.lockedUntil = 0;
+      account.sessionToken = null;
+      audit(d, "staff.password_set", "staff", account.email);
+    }),
+  );
+}
+
+export function setStaffStatus(id: string, active: boolean): Result {
+  return attempt(() =>
+    requireRole("manage") ?? commit((d) => {
+      const account = d.staff?.find((s) => s.id === id);
+      if (!account) throw new Error("Staff account not found.");
+      account.active = active;
+      if (!active) account.sessionToken = null;
+      audit(d, active ? "staff.activated" : "staff.deactivated", "staff", account.email);
+    }),
+  );
+}
+
 /* Homepage & CMS management (Phase 1.4)                                */
 /* ------------------------------------------------------------------ */
+export function saveLandingSectionDraft(override: LandingSectionOverride): Result {
+  return attempt(() =>
+    commit((d) => {
+      if (!d.landingSectionDrafts) d.landingSectionDrafts = {};
+      d.landingSectionDrafts[override.key] = { ...override };
+      audit(d, "landing.draft_saved", "content", override.key);
+    }),
+  );
+}
+
+export function discardLandingSectionDraft(key: string): Result {
+  return attempt(() =>
+    commit((d) => {
+      if (d.landingSectionDrafts) delete d.landingSectionDrafts[key];
+      audit(d, "landing.draft_discarded", "content", key);
+    }),
+  );
+}
+
+export function publishLandingSectionDraft(key: string): Result {
+  return attempt(() =>
+    commit((d) => {
+      const draft = d.landingSectionDrafts?.[key];
+      if (!draft) throw new Error("No saved draft exists for this section.");
+      d.landingSections[key] = { ...draft };
+      delete d.landingSectionDrafts[key];
+      audit(d, "landing.draft_published", "content", key);
+    }),
+  );
+}
+
 export function saveLandingSection(override: LandingSectionOverride): Result {
   return attempt(() =>
     commit((d) => {
@@ -1265,7 +2760,9 @@ export function getResourceSourceMeta(kind: "scholarship" | "exam" | "shortCours
 }
 
 export function isListingFeatured(slug: string): boolean {
-  return Boolean(loadData().listings.find((x) => x.slug === slug)?.featured);
+  const l = loadData().listings.find((x) => x.slug === slug);
+  if (!l) return false;
+  return Boolean(l.featured || institutionPlanLimits(l.id).featuredPlacement);
 }
 
 export function saveJob(id: string | null, input: JobInput): { ok: boolean; error?: string } {
@@ -1377,17 +2874,18 @@ export function setSettings(values: Record<string, string>): Result {
 /* ------------------------------------------------------------------ */
 /* Enquiries (inbox)                                                    */
 /* ------------------------------------------------------------------ */
-export function addEnquiry(e: Omit<Enquiry, "id" | "status" | "adminNote" | "createdAt">): void {
+export function addEnquiry(e: Omit<Enquiry, "id" | "status" | "adminNote" | "createdAt">): Result {
   const d = loadData();
   d.enquiries.unshift({ ...e, id: uid("enq"), status: "new", adminNote: "", createdAt: nowIso() });
-  if (d.enquiries.length > 1000) d.enquiries.length = 1000;
   try {
     persist();
   } catch {
-    /* storage full: held in memory for this session */
+    d.enquiries.shift();
+    return { ok: false, error: "Your message could not be stored in this preview browser. Please try again later." };
   }
   syncPublicStore();
   notify();
+  return { ok: true };
 }
 
 export function updateEnquiry(id: string, patch: Partial<Pick<Enquiry, "status" | "adminNote">>): Result {
@@ -1564,7 +3062,7 @@ export function saveCampaign(id: string | null, input: CampaignInput): { ok: boo
           existingPay.agreedPrice = input.price;
           existingPay.campaignName = input.name.trim();
           existingPay.advertiserId = input.advertiserId;
-          existingPay.advertiserName = adv?.company ?? "—";
+          existingPay.advertiserName = adv?.company ?? "Not listed";
           existingPay.packageName = pk?.name ?? "Custom / negotiated";
           existingPay.updatedAt = now;
         } else if (!existingPay && input.price > 0) {
@@ -1572,7 +3070,7 @@ export function saveCampaign(id: string | null, input: CampaignInput): { ok: boo
             id: uid("pay"),
             campaignId: c.id,
             advertiserId: input.advertiserId,
-            advertiserName: adv?.company ?? "—",
+            advertiserName: adv?.company ?? "Not listed",
             campaignName: input.name.trim(),
             packageName: pk?.name ?? "Custom / negotiated",
             agreedPrice: input.price,
@@ -1617,7 +3115,7 @@ export function saveCampaign(id: string | null, input: CampaignInput): { ok: boo
             id: uid("pay"),
             campaignId: outId,
             advertiserId: input.advertiserId,
-            advertiserName: adv?.company ?? "—",
+            advertiserName: adv?.company ?? "Not listed",
             campaignName: input.name.trim(),
             packageName: pk?.name ?? "Custom / negotiated",
             agreedPrice: input.price,
@@ -1757,7 +3255,7 @@ export function transitionCampaign(
               id: uid("pay"),
               campaignId: c.id,
               advertiserId: c.advertiserId,
-              advertiserName: adv?.company ?? "—",
+              advertiserName: adv?.company ?? "Not listed",
               campaignName: c.name,
               packageName: pk?.name ?? "Custom / negotiated",
               agreedPrice: c.price,
@@ -1890,7 +3388,7 @@ export function savePaymentRecord(
           id: outId,
           campaignId: c.id,
           advertiserId: c.advertiserId,
-          advertiserName: adv?.company ?? "—",
+          advertiserName: adv?.company ?? "Not listed",
           campaignName: c.name,
           packageName: pk?.name ?? "Custom / negotiated",
           agreedPrice: input.agreedPrice,
@@ -2063,7 +3561,7 @@ export function getAdvertisingCalendar(fromDate: string, toDate: string) {
         .filter((c) => c.placementId === placement.id && !c.cancelled && overlaps(c, range))
         .map((c) => ({
           campaign: c,
-          advertiserName: advById.get(c.advertiserId) ?? "—",
+          advertiserName: advById.get(c.advertiserId) ?? "Not listed",
           status: campaignStatus(c, today),
         }))
         .sort((a, b) => a.campaign.startDate.localeCompare(b.campaign.startDate));
@@ -2290,7 +3788,7 @@ export function syncPublicStore(): void {
           featuredImage: null,
           contact: null,
           videos: null,
-          gallery: null,
+          gallery: l.gallery ?? null,
           programs: null,
           levels: null,
           verifiedAt: null,
@@ -2310,6 +3808,7 @@ export function syncPublicStore(): void {
         metaDescription: l.description ? l.description.slice(0, 160) : base?.metaDescription || null,
         logo: l.logo,
         featuredImage: l.image,
+        gallery: l.gallery ?? null,
         logoVerified: listingIsVerified(l, today),
         contact:
           l.website || l.email || l.phones.length
@@ -2406,7 +3905,7 @@ export function syncPublicStore(): void {
         placement: null,
         scholarship: null,
         facilities: [],
-        gallery: null,
+        gallery: l.gallery ?? null,
         programs: [],
         contacts: [],
         admissions: null,
@@ -2453,12 +3952,15 @@ export function syncPublicStore(): void {
       websiteUrl: l.website || null,
       featuredImg: l.image,
       logo: l.logo,
+      logoSize: l.logoSize ?? "large",
+      logoPosition: l.logoPosition ?? "bottom-left",
       logoSource: l.logo ? "institution_provided" : null,
       logoVerified: listingIsVerified(l, today),
       description: l.description || null,
       metaDescription: l.description ? l.description.slice(0, 160) : null,
       scholarship: l.scholarships || null,
       facilities,
+      gallery: l.gallery ?? null,
       programs,
       contacts: phones.map((p) => ({ contact_number: p })),
       admissions: l.admissions ? [{ text: l.admissions }] : null,
@@ -2512,8 +4014,10 @@ export function syncPublicStore(): void {
         district: l.district || null,
         street: l.address || null,
         country: "Nepal",
-        featuredImage: l.image,
+        featuredImage: l.bannerImage || l.image,
         logo: l.logo,
+        logoSize: l.logoSize ?? "large",
+        logoPosition: l.logoPosition ?? "bottom-left",
         logoSource: l.logo ? "institution_provided" : null,
         logoVerified: listingIsVerified(l, today),
         description: l.description || null,
@@ -2636,7 +4140,7 @@ export function syncPublicStore(): void {
     verifiedAt: p.paperKind === "past_paper" && p.authenticityVerified ? new Date(p.updatedAt) : null,
     verificationNote: p.verificationNote || null,
     status: p.status,
-    metaDescription: `${p.title} — ${p.subject}, ${p.examYear}${p.boardOrBody ? ` (${p.boardOrBody})` : ""}.`,
+    metaDescription: `${p.title}: ${p.subject}, ${p.examYear}${p.boardOrBody ? ` (${p.boardOrBody})` : ""}.`,
     downloadCount: 0,
     createdAt: new Date(p.updatedAt),
     updatedAt: new Date(p.updatedAt),
@@ -2786,6 +4290,26 @@ export function syncPublicStore(): void {
     updatedAt: new Date(),
   }));
   store.landingSections.splice(0, store.landingSections.length, ...landingRows);
+  const draftRows: LandingSectionRow[] = Object.values(d.landingSectionDrafts ?? {}).map((ov) => ({
+    key: ov.key,
+    label: ov.label ?? ov.key,
+    eyebrow: ov.eyebrow ?? null,
+    title: ov.title ?? null,
+    titleLine2: ov.titleLine2 ?? null,
+    subtitle: ov.subtitle ?? null,
+    primaryCtaLabel: ov.primaryCtaLabel ?? null,
+    primaryCtaHref: ov.primaryCtaHref ?? null,
+    secondaryCtaLabel: ov.secondaryCtaLabel ?? null,
+    secondaryCtaHref: ov.secondaryCtaHref ?? null,
+    imageUrl: ov.imageUrl ?? null,
+    imageAlt: ov.imageAlt ?? null,
+    isVisible: ov.isVisible,
+    sortOrder: ov.sortOrder,
+    config: ov.config ?? {},
+    updatedBy: null,
+    updatedAt: new Date(),
+  }));
+  store.landingSectionDrafts.splice(0, store.landingSectionDrafts.length, ...draftRows);
 
   const cmsRows: CmsPageRow[] = d.cmsPages.map((p) => ({
     id: p.id,

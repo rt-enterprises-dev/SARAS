@@ -47,17 +47,17 @@ export function Hero({
   const contentY = useTransform(scrollYProgress, [0, 1], [0, 28]);
   const contentOpacity = useTransform(scrollYProgress, [0, 0.88], [1, 0.15]);
 
-  const eyebrow = content?.eyebrow ?? "Saras · Wisdom & Direction";
+  const eyebrow = content?.eyebrow ?? "SARAS · Wisdom & Direction";
   const titleLine1 = content?.titleLine1 ?? "Find the right college.";
   const titleLine2 = content?.titleLine2 ?? "Without the guesswork.";
   const subtitle =
     content?.subtitle ??
-    "Schools, colleges, universities, scholarships, and student jobs across Nepal — curated with clarity in one calm place.";
+    "Schools, colleges, universities, scholarships, and student jobs across Nepal, curated with clarity in one calm place.";
   const primaryLabel = content?.primaryCtaLabel ?? "Browse colleges";
   const primaryHref = content?.primaryCtaHref ?? "/colleges";
   const secondaryLabel = content?.secondaryCtaLabel ?? "Take match quiz";
   const secondaryHref = content?.secondaryCtaHref ?? "/match";
-  const bgImage = imageSrc(content?.imageUrl) || "/images/hero-campus.jpg";
+  const bgImage = imageSrc(content?.imageUrl || "/images/hero-campus.jpg") || "/images/hero-campus.jpg";
   const showCrest = content?.showCrest ?? true;
   const showSearch = content?.showSearch ?? true;
   const showStats = content?.showStats ?? true;

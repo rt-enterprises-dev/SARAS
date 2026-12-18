@@ -4,7 +4,7 @@
 //  • Renders an authorized, locally hosted official logo (/logos/... or /uploads/logos/...)
 //    inside a crisp, padded, consistent-aspect square frame.
 //  • Automatically falls back to the AcademicCrest SVG emblem when no official logo
-//    is supplied OR if the image fails to load — never shows a broken image icon.
+//    is supplied OR if the image fails to load : never shows a broken image icon.
 import { useState } from "react";
 import { AcademicCrest, toneFor } from "@/components/monogram";
 import type { InstitutionKind } from "@/lib/media";

@@ -15,7 +15,7 @@ import { instHref, qsHref } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const TITLE = "Early Childhood & Schools in Nepal — Playgroup to +2";
+const TITLE = "Early Childhood & Schools in Nepal | Playgroup to +2";
 const DESCRIPTION =
   "Find playgroups, nursery schools, kindergartens, Montessori settings, pre-primary and primary schools in Nepal, with age groups, curriculum, admission details and contact information.";
 
@@ -66,7 +66,7 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
         title={TITLE}
         h1="Early childhood &amp; schools"
         eyebrow="For parents"
-        description="Compare playgroups, nursery, kindergarten, Montessori, pre-primary, primary, secondary and higher secondary schools — with age groups, curriculum and admission details where confirmed."
+        description="Compare playgroups, nursery, kindergarten, Montessori, pre-primary, primary, secondary and higher secondary schools: with age groups, curriculum and admission details where confirmed."
         image={CATEGORY_IMAGES.earlyChildhood}
         imageAlt="Sunlit Montessori classroom with pale wooden shelves and child-sized furniture"
         count={facets.totalSchools}
@@ -117,7 +117,7 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             <PolicyNote title="Stage labels are being verified">
               {facets.tagged} of {facets.totalSchools} schools have confirmed their stages and age groups with SARAS.
-              For the rest, only verified facts are shown — we do not guess a school&apos;s intake ages.{" "}
+              For the rest, only verified facts are shown: we do not guess a school&apos;s intake ages.{" "}
               <Link href="/contact?subject=School%20details" className="font-medium text-[#1f3a93] hover:underline">
                 A school can update its details here.
               </Link>
@@ -167,7 +167,7 @@ export default function EarlyChildhoodPage({ searchParams }: { searchParams: Rec
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={cover.src}
-                        alt={cover.illustrative ? `${s.name} — illustrative cover` : cover.alt}
+                        alt={cover.illustrative ? `${s.name}: illustrative cover` : cover.alt}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                       />

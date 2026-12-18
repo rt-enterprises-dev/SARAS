@@ -1,5 +1,5 @@
 "use client";
-// Phase 1.2 — Academic catalogue management:
+// Phase 1.2 : Academic catalogue management:
 // Disciplines, Degrees (linked to disciplines), Programmes (linked to degrees & universities),
 // plus a read/jump overview of Universities and Colleges and their structured link counts.
 import { useState } from "react";
@@ -162,9 +162,9 @@ function DegreesTab({ onReport }: { onReport: (r: { ok: boolean; error?: string 
             const collegeCount = d.listings.filter((l) => (l.degreeIds ?? []).includes(deg.id)).length;
             return (
               <tr key={deg.id}>
-                <td className="px-2 py-2.5 font-medium text-[#18307a]">{deg.shortName || "—"}</td>
+                <td className="px-2 py-2.5 font-medium text-[#18307a]">{deg.shortName || "Not listed"}</td>
                 <td className="px-2 py-2.5 font-medium">{deg.title}</td>
-                <td className="px-2 py-2.5 text-[#424245]">{deg.disciplineIds.map((id) => discById.get(id)).filter(Boolean).join(", ") || "—"}</td>
+                <td className="px-2 py-2.5 text-[#424245]">{deg.disciplineIds.map((id) => discById.get(id)).filter(Boolean).join(", ") || "Not listed"}</td>
                 <td className="px-2 py-2.5 tabular-nums">{collegeCount}</td>
                 <td className="px-2 py-2.5 text-right space-x-3">
                   <button type="button" onClick={() => setEditing(deg)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
@@ -252,11 +252,11 @@ function ProgramsTab({ onReport }: { onReport: (r: { ok: boolean; error?: string
         <Table head={["Code", "Title", "Level", "Duration", "Linked degrees", ""]}>
           {list.map((p) => (
             <tr key={p.id}>
-              <td className="px-2 py-2.5 font-medium text-[#18307a]">{p.code || "—"}</td>
+              <td className="px-2 py-2.5 font-medium text-[#18307a]">{p.code || "Not listed"}</td>
               <td className="px-2 py-2.5 font-medium">{p.title}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{p.levelName || "—"}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{p.duration || "—"}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{p.degreeIds.map((id) => degById.get(id)).filter(Boolean).join(", ") || "—"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{p.levelName || "Not listed"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{p.duration || "Not listed"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{p.degreeIds.map((id) => degById.get(id)).filter(Boolean).join(", ") || "Not listed"}</td>
               <td className="px-2 py-2.5 text-right space-x-3">
                 <button type="button" onClick={() => setEditing(p)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
                 <button type="button" onClick={() => { if (window.confirm(`Delete programme “${p.title}”?`)) onReport(deleteProgram(p.id), "Programme deleted."); }} className="font-medium text-[#9b1c1c] hover:underline">Delete</button>
@@ -322,7 +322,7 @@ function ProgramForm({ initial, onClose, onReport }: { initial: AdminProgram | n
           <p className="mb-2 text-[12.5px] font-medium text-[#424245]">Linked degrees ({f.degreeIds.length})</p>
           <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-[12px] border border-black/[0.07] p-3">
             {d.degrees.map((deg) => (
-              <Check key={deg.id} label={deg.shortName ? `${deg.shortName} — ${deg.title}` : deg.title} checked={f.degreeIds.includes(deg.id)} onChange={(v) => set("degreeIds", v ? [...f.degreeIds, deg.id] : f.degreeIds.filter((x) => x !== deg.id))} />
+              <Check key={deg.id} label={deg.shortName ? `${deg.shortName}: ${deg.title}` : deg.title} checked={f.degreeIds.includes(deg.id)} onChange={(v) => set("degreeIds", v ? [...f.degreeIds, deg.id] : f.degreeIds.filter((x) => x !== deg.id))} />
             ))}
           </div>
         </div>
@@ -381,7 +381,7 @@ function AffiliationsTab() {
             {colleges.map((c) => (
               <tr key={c.id}>
                 <td className="px-2 py-2.5 font-medium">{c.name}</td>
-                <td className="px-2 py-2.5 text-[#424245]">{(c.universityIds ?? []).map((id) => uniNameById.get(id)).filter(Boolean).join(", ") || "—"}</td>
+                <td className="px-2 py-2.5 text-[#424245]">{(c.universityIds ?? []).map((id) => uniNameById.get(id)).filter(Boolean).join(", ") || "Not listed"}</td>
                 <td className="px-2 py-2.5 tabular-nums">{c.degreeIds?.length ?? 0}</td>
                 <td className="px-2 py-2.5 text-right"><Link href={`/admin/organizations/${c.id}`} className="font-medium text-[#1f3a93] hover:underline">Links</Link></td>
               </tr>

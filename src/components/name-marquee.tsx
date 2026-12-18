@@ -17,10 +17,10 @@ export function NameMarquee({ rows, duration = 90 }: { rows: MarqueeItem[][]; du
       key={key}
       href={it.href}
       tabIndex={hidden ? -1 : undefined}
-      className="group inline-flex items-center gap-2.5 whitespace-nowrap rounded-full border border-black/[0.07] bg-white py-1.5 pl-2 pr-4 text-[13.5px] font-medium tracking-[-0.01em] text-[#2b2e35] transition-colors hover:border-[#1f3a93]/30 hover:text-[#1f3a93] md:text-[14px]"
+      className="group inline-flex max-w-full min-w-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-black/[0.07] bg-white py-1.5 pl-2 pr-4 text-[13.5px] font-medium tracking-[-0.01em] text-[#2b2e35] transition-colors hover:border-[#1f3a93]/30 hover:text-[#1f3a93] md:text-[14px]"
     >
       <InstitutionLogo name={it.name} logo={it.logo} kind="college" size={28} />
-      <span>{it.name}</span>
+      <span className="truncate" title={it.name}>{it.name}</span>
     </Link>
   );
 

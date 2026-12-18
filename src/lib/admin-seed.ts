@@ -1,6 +1,7 @@
 // Non-destructive seeding & migration of starter data into AdminData.
 // Existing admin records and edits are NEVER overwritten; missing fields on records saved by
 // earlier versions of the browser prototype are filled safely.
+import type { SubscriptionPlan } from "@/lib/admin-types";
 import {
   BASE_CONSULTANCIES,
   BASE_DEGREE_DISCIPLINES,
@@ -354,7 +355,7 @@ function baseScholarships(): AdminScholarship[] {
     amount: sc.amount ?? "",
     applicationDeadline: sc.applicationDeadline ?? "",
     contactInfo: sc.contactInfo ?? "",
-    sourceReference: "SARAS Editorial starter guide — confirm official notice",
+    sourceReference: "SARAS Editorial starter guide: confirm official notice",
     sourceUrl: "",
     reviewStatus: "pending_review",
     status: "published",
@@ -379,7 +380,7 @@ function baseExams(): AdminExam[] {
     duration: e.duration ?? "",
     normalFee: e.normalFee ?? "",
     examStatus: e.status ?? "",
-    sourceReference: "SARAS Editorial starter guide — confirm conducting body notice",
+    sourceReference: "SARAS Editorial starter guide: confirm conducting body notice",
     sourceUrl: "",
     reviewStatus: "pending_review",
     status: "published",
@@ -446,6 +447,38 @@ function baseFaqs(): { question: string; answer: string }[] {
   return [];
 }
 
+export function defaultSubscriptionPlans(): SubscriptionPlan[] {
+  return [
+    {
+      id: "standard",
+      name: "Standard",
+      description: "A complete institution profile with standard directory visibility.",
+      benefits: ["Full institution profile", "Standard directory placement", "Up to 4 gallery photographs", "Enquiry form on the profile"],
+      limits: { galleryPhotos: 4, featuredPlacement: false, priorityVisibility: false, promotionalPlacements: 0 },
+      priceNpr: 0,
+      active: true,
+    },
+    {
+      id: "medium",
+      name: "Medium",
+      description: "An enhanced profile with more photography and stronger directory visibility.",
+      benefits: ["Everything in Standard", "Enhanced profile presentation", "Up to 12 gallery photographs", "Improved directory visibility"],
+      limits: { galleryPhotos: 12, featuredPlacement: false, priorityVisibility: true, promotionalPlacements: 1 },
+      priceNpr: 25000,
+      active: true,
+    },
+    {
+      id: "premium",
+      name: "Premium",
+      description: "Featured placement, the fullest profile presentation and promotional opportunities.",
+      benefits: ["Everything in Medium", "Featured placement in directories", "Up to 24 gallery photographs", "Promotional placements", "Premium visibility"],
+      limits: { galleryPhotos: 24, featuredPlacement: true, priorityVisibility: true, promotionalPlacements: 3 },
+      priceNpr: 60000,
+      active: true,
+    },
+  ];
+}
+
 export function emptyAdminData(): AdminData {
   return {
     seq: 1,
@@ -461,6 +494,15 @@ export function emptyAdminData(): AdminData {
     exams: [],
     shortCourses: [],
     landingSections: {},
+    landingSectionDrafts: {},
+    mediaLibrary: [],
+    staff: [],
+    institutionAccounts: [],
+    subscriptionPlans: defaultSubscriptionPlans(),
+    subscriptions: [],
+    subscriptionHistory: [],
+    profileSubmissions: [],
+    registrationRequests: [],
     faqs: [],
     cmsPages: [],
     scores: [],
@@ -549,6 +591,18 @@ export function mergeAndMigrateAdminData(d: AdminData): AdminData {
 
   // Website content
   if (!d.landingSections || typeof d.landingSections !== "object") d.landingSections = {};
+  if (!d.landingSectionDrafts || typeof d.landingSectionDrafts !== "object") d.landingSectionDrafts = {};
+  if (!Array.isArray(d.mediaLibrary)) d.mediaLibrary = [];
+  if (!Array.isArray(d.staff)) d.staff = [];
+  if (!Array.isArray(d.institutionAccounts)) d.institutionAccounts = [];
+  if (!Array.isArray(d.subscriptionPlans) || d.subscriptionPlans.length === 0) d.subscriptionPlans = defaultSubscriptionPlans();
+  if (!Array.isArray(d.subscriptions)) d.subscriptions = [];
+  if (!Array.isArray(d.subscriptionHistory)) d.subscriptionHistory = [];
+  if (!Array.isArray(d.profileSubmissions)) d.profileSubmissions = [];
+  if (!Array.isArray(d.registrationRequests)) d.registrationRequests = [];
+  for (const list of d.listings) {
+    if (!Array.isArray(list.gallery)) list.gallery = [];
+  }
   if (!Array.isArray(d.faqs) || (needsSeed && d.faqs.length === 0)) d.faqs = baseFaqs();
   if (!Array.isArray(d.cmsPages) || (needsSeed && d.cmsPages.length === 0)) d.cmsPages = baseCmsPages();
   if (!Array.isArray(d.scores)) d.scores = [];

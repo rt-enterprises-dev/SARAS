@@ -4,11 +4,12 @@
 import Link from "@/shims/next-link";
 import { usePathname, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { AnimatePresence, motion, useScroll } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SarasLockup } from "@/components/saras-logo";
 import { HeaderSavedButton } from "@/components/student-context";
 import { provinceOfDistrict } from "@/lib/nepal";
-import { NAV_MORE, NAV_PRIMARY } from "@/lib/site";
+import { getNavMore, getNavPrimary, imageSrc } from "@/lib/site";
+import { getSiteConfig } from "@/lib/queries";
 
 const EASE = [0.28, 0.11, 0.32, 1] as const;
 
@@ -27,7 +28,7 @@ const KIND_LABEL: Record<string, string> = {
   scholarships: "Scholarship",
   consultancies: "Consultancy",
   exams: "Exam",
-  programs: "Program",
+  programs: "Programme",
   notes: "Study note",
   papers: "Paper",
   videos: "Video",
@@ -289,6 +290,10 @@ export function Header({ popular }: { popular: string[] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { scrollY } = useScroll();
+  const config = getSiteConfig();
+  const navPrimary = getNavPrimary(config);
+  const navMore = getNavMore(config);
+  const brandLogo = imageSrc(config.brand_logo);
 
   useEffect(() => {
     const unsub = scrollY.on("change", (v) => setScrolled(v > 8));
@@ -317,7 +322,7 @@ export function Header({ popular }: { popular: string[] }) {
   }, []);
 
   const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href));
-  const allLinks = useMemo(() => [...NAV_PRIMARY, ...NAV_MORE], []);
+  const allLinks = [...navPrimary, ...navMore];
 
   return (
     <>
@@ -328,11 +333,11 @@ export function Header({ popular }: { popular: string[] }) {
       >
         <div className="mx-auto flex h-[52px] max-w-[1200px] items-center justify-between gap-4 px-5 md:px-8">
           <Link href="/" className="flex shrink-0 items-center transition-opacity hover:opacity-80" aria-label="SARAS home">
-            <SarasLockup size="sm" />
+            {brandLogo ? <img src={brandLogo} alt="SARAS" className="h-8 w-auto" /> : <SarasLockup size="sm" />}
           </Link>
 
           <nav className="hidden items-center gap-5 lg:flex" aria-label="Main">
-            {NAV_PRIMARY.map((item) => (
+            {navPrimary.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -362,7 +367,7 @@ export function Header({ popular }: { popular: string[] }) {
                     transition={{ duration: 0.18, ease: EASE }}
                     className="absolute right-0 top-full z-[80] w-[240px] rounded-[14px] border border-black/[0.07] bg-white/95 p-1.5 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.3)] backdrop-blur-xl"
                   >
-                    {NAV_MORE.map((item) => (
+                    {navMore.map((item) => (
                       <Link key={item.href} href={item.href} className="block rounded-[9px] px-3 py-2 text-[13px] text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]">
                         {item.label}
                       </Link>
@@ -765,7 +770,7 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
         <AnimatePresence>
           {status === "ok" && (
             <motion.p role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13px] font-medium text-[#1a7a45]">
-              Thanks — your message has been saved (stored locally in this preview browser).
+              Thanks: your message has been saved (stored locally in this preview browser).
             </motion.p>
           )}
           {status === "error" && (

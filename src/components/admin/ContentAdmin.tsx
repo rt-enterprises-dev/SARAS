@@ -1,27 +1,32 @@
 "use client";
-// Phase 1.4 — Homepage and CMS management:
+// Phase 1.4 : Homepage and CMS management:
 // Homepage sections (visibility, order, copy, limits, course selection, featured picks),
 // FAQs, CMS editorial guides (/p/[slug]), Legal & trust pages, and Categories.
 import { useState } from "react";
 import Link from "@/shims/next-link";
 import { getLandingSections, type LandingSectionData } from "@/lib/landing-cms";
+import { PreviewFrame, sitePreviewUrl } from "@/components/admin/PreviewFrame";
 import { getSiteConfig } from "@/lib/queries";
 import { LEGAL_PAGES } from "@/lib/site";
 import {
   deleteResource,
+  discardLandingSectionDraft,
   loadData,
   saveCmsPage,
   saveFaqs,
   saveLandingSection,
+  saveLandingSectionDraft,
   setCategories,
   setSettings,
   type AdminCmsPage,
+  type LandingSectionOverride,
   type ResourcePublishStatus,
 } from "@/lib/admin-store";
 import {
   Button,
   Card,
   Check,
+  ImageField,
   Notice,
   PageTitle,
   Pill,
@@ -45,7 +50,7 @@ export function ContentAdmin() {
     <>
       <PageTitle
         title="Website content"
-        description="Manage existing homepage sections, Suggested Colleges by Course, FAQs, CMS guide pages, legal & trust pages, and categories — using the existing layout and design."
+        description="Manage existing homepage sections, Suggested Colleges by Course, FAQs, CMS guide pages, legal & trust pages, and categories: using the existing layout and design."
         action={<Link href="/admin/advertising" className="chip">Manage homepage banners →</Link>}
       />
       {msg && <div className="mb-5"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
@@ -85,12 +90,21 @@ function HomepageSectionsTab({ onReport }: { onReport: (r: { ok: boolean; error?
             <tr key={sec.key}>
               <td className="px-2 py-2.5 tabular-nums text-[#6e7178]">{sec.sortOrder}</td>
               <td className="px-2 py-2.5 font-medium">{sec.label}</td>
-              <td className="px-2 py-2.5 text-[#424245]">{sec.title || sec.eyebrow || "—"}</td>
+              <td className="px-2 py-2.5 text-[#424245]">{sec.title || sec.eyebrow || "Not listed"}</td>
               <td className="px-2 py-2.5">
-                <Pill tone={sec.isVisible ? "green" : "gray"}>{sec.isVisible ? "Visible" : "Hidden"}</Pill>
+                <Pill tone={sec.isVisible ? "green" : "gray"}>{sec.isVisible ? "Visible" : "Hidden"}</Pill>{" "}{loadData().landingSectionDrafts?.[sec.key] && <Pill tone="amber">Draft saved</Pill>}
               </td>
               <td className="px-2 py-2.5 text-right">
-                <button type="button" onClick={() => setEditing(sec)} className="font-medium text-[#1f3a93] hover:underline">Edit</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sectionDraft = loadData().landingSectionDrafts?.[sec.key];
+                    setEditing(sectionDraft ? ({ ...sec, ...sectionDraft } as LandingSectionData) : sec);
+                  }}
+                  className="font-medium text-[#1f3a93] hover:underline"
+                >
+                  Edit
+                </button>
               </td>
             </tr>
           ))}
@@ -113,10 +127,12 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
   const [primaryCtaHref, setPrimaryCtaHref] = useState(section.primaryCtaHref);
   const [secondaryCtaLabel, setSecondaryCtaLabel] = useState(section.secondaryCtaLabel);
   const [secondaryCtaHref, setSecondaryCtaHref] = useState(section.secondaryCtaHref);
+  const [imageUrl, setImageUrl] = useState(section.imageUrl);
+  const [imageAlt, setImageAlt] = useState(section.imageAlt);
   const [isVisible, setIsVisible] = useState(section.isVisible);
   const [sortOrder, setSortOrder] = useState(String(section.sortOrder));
   const [limit, setLimit] = useState(String(section.config.limit ?? ""));
-  const [collegesPerCourse, setCollegesPerCourse] = useState(String(section.config.collegesPerCourse ?? 3));
+  const [collegesPerCourse, setCollegesPerCourse] = useState(String(section.config.collegesPerCourse ?? 5));
   const [selectedCourses, setSelectedCourses] = useState<string[]>(
     Array.isArray(section.config.courses) ? (section.config.courses as string[]) : [],
   );
@@ -125,15 +141,18 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
   const [showJobs, setShowJobs] = useState(section.config.showJobs !== false);
   const [showExams, setShowExams] = useState(section.config.showExams !== false);
 
-  const hasLimit = ["featured_colleges", "featured_universities", "disciplines", "degrees_rail", "marquee"].includes(section.key);
+  const hasLimit = ["featured_colleges", "featured_universities", "suggested_schools", "featured_schools", "disciplines", "degrees_rail", "marquee"].includes(section.key);
 
-  const save = () => {
+  const draft = loadData().landingSectionDrafts?.[section.key] ?? null;
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const buildOverride = (): LandingSectionOverride => {
     const config: Record<string, unknown> = { ...section.config };
     if (hasLimit && limit) config.limit = Number(limit);
     if (section.key === "top_colleges_by_course") {
       config.courses = selectedCourses;
       config.maxCourses = Math.max(1, selectedCourses.length || 6);
-      config.collegesPerCourse = Math.max(1, Math.min(6, Number(collegesPerCourse) || 3));
+      config.collegesPerCourse = Math.max(1, Math.min(6, Number(collegesPerCourse) || 5));
       if (methodologyNote.trim()) config.methodologyNote = methodologyNote.trim();
     }
     if (section.key === "ledger") {
@@ -141,7 +160,7 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
       config.showJobs = showJobs;
       config.showExams = showExams;
     }
-    const r = saveLandingSection({
+    return {
       key: section.key,
       label: section.label,
       eyebrow,
@@ -152,14 +171,34 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
       primaryCtaHref,
       secondaryCtaLabel,
       secondaryCtaHref,
-      imageUrl: section.imageUrl,
-      imageAlt: section.imageAlt,
+      imageUrl,
+      imageAlt,
       isVisible,
       sortOrder: Number(sortOrder) || section.sortOrder,
       config,
-    });
-    onReport(r, `Homepage section “${section.label}” updated.`);
+    };
+  };
+
+  const save = () => {
+    const r = saveLandingSection(buildOverride());
+    if (r.ok) discardLandingSectionDraft(section.key);
+    onReport(r, `Homepage section “${section.label}” published.`);
     if (r.ok) onClose();
+  };
+
+  const saveDraft = () => {
+    const r = saveLandingSectionDraft(buildOverride());
+    onReport(r, `Draft saved for “${section.label}”. Use Preview to check it before publishing.`);
+    if (r.ok) onClose();
+  };
+
+  const previewDraft = () => {
+    const r = saveLandingSectionDraft(buildOverride());
+    if (!r.ok) {
+      onReport(r, "Could not save the draft for preview.");
+      return;
+    }
+    setPreviewOpen(true);
   };
 
   return (
@@ -169,7 +208,7 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
         <TextInput label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
         <TextInput label="Sort order" type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
         {section.key === "hero" && <TextInput label="Title line 2" value={titleLine2} onChange={(e) => setTitleLine2(e.target.value)} />}
-        {hasLimit && <TextInput label="Items shown (limit)" type="number" min={1} max={400} value={limit} onChange={(e) => setLimit(e.target.value)} />}
+        {hasLimit && <TextInput label={section.key === "suggested_schools" ? "Schools shown per category (1-6)" : "Items shown (limit)"} type="number" min={1} max={400} value={limit} onChange={(e) => setLimit(e.target.value)} />}
       </div>
       <div className="mt-4"><TextArea label="Subtitle / description" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} /></div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -178,6 +217,18 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
         <TextInput label="Secondary CTA label" value={secondaryCtaLabel} onChange={(e) => setSecondaryCtaLabel(e.target.value)} />
         <TextInput label="Secondary CTA link" value={secondaryCtaHref} onChange={(e) => setSecondaryCtaHref(e.target.value)} />
       </div>
+
+      {(section.key === "hero" || section.key === "workspace_tools" || Boolean(section.imageUrl)) && (
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <ImageField
+            label="Section photograph"
+            value={imageUrl || null}
+            onChange={(value) => setImageUrl(value ?? "")}
+            hint="JPG, PNG or WebP. Saved drafts appear only in the admin preview until published."
+          />
+          <TextInput label="Photograph alternative text" value={imageAlt} onChange={(e) => setImageAlt(e.target.value)} />
+        </div>
+      )}
 
       {section.key === "top_colleges_by_course" && (
         <div className="mt-5 space-y-4 rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-4">
@@ -190,7 +241,7 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
               {d.degrees.map((deg) => (
                 <Check
                   key={deg.id}
-                  label={deg.shortName ? `${deg.shortName} — ${deg.title}` : deg.title}
+                  label={deg.shortName ? `${deg.shortName}: ${deg.title}` : deg.title}
                   checked={selectedCourses.includes(deg.title)}
                   onChange={(v) => setSelectedCourses((prev) => (v ? [...prev, deg.title] : prev.filter((x) => x !== deg.title)))}
                 />
@@ -212,10 +263,33 @@ function SectionEditor({ section, onClose, onReport }: { section: LandingSection
       <div className="mt-4">
         <Check label="Section visible on homepage" checked={isVisible} onChange={setIsVisible} />
       </div>
-      <div className="mt-5 flex gap-3">
-        <Button onClick={save}>Save section</Button>
+      {draft && (
+        <div className="mt-4">
+          <Notice kind="info">An unpublished draft is saved for this section. Preview shows the draft exactly as it would look; Publish replaces the live section.</Notice>
+        </div>
+      )}
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button onClick={save}>Publish section</Button>
+        <Button variant="secondary" onClick={saveDraft}>Save draft</Button>
+        <Button variant="secondary" onClick={previewDraft}>Preview draft</Button>
+        {draft && (
+          <button
+            type="button"
+            className="text-[13px] font-medium text-[#9b1c1c] hover:underline"
+            onClick={() => {
+              const r = discardLandingSectionDraft(section.key);
+              onReport(r, "Draft discarded.");
+              if (r.ok) onClose();
+            }}
+          >
+            Discard draft
+          </button>
+        )}
         <Button variant="secondary" onClick={onClose}>Close</Button>
       </div>
+      {previewOpen && (
+        <PreviewFrame title={`Homepage preview: ${section.label}`} src={sitePreviewUrl("/?preview=1")} onClose={() => setPreviewOpen(false)} />
+      )}
     </Card>
   );
 }

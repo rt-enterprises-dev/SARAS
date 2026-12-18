@@ -10,7 +10,7 @@ import { CATEGORY_IMAGES } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
-const TITLE = "Study Notes & Learning Materials — Nepal Curriculum";
+const TITLE = "Study Notes & Learning Materials | Nepal Curriculum";
 const DESCRIPTION =
   "Free, organised study notes for Nepal: subject-wise and chapter-wise notes, definitions, formulas, short and long questions, numericals and revision summaries.";
 
@@ -66,7 +66,7 @@ export default function NotesPage({ searchParams }: { searchParams: Record<strin
         title={TITLE}
         h1="Study notes & learning materials"
         eyebrow="Academic resources"
-        description="Organised by education level, subject, chapter and note type — definitions, formulas, worked numericals and revision summaries."
+        description="Organised by education level, subject, chapter and note type: definitions, formulas, worked numericals and revision summaries."
         image={CATEGORY_IMAGES.studyNotes}
         imageAlt="Open study notebook, eyeglasses and pencil on a wooden desk"
         count={result.total}

@@ -1,6 +1,6 @@
-// SARAS — PostgreSQL schema (Drizzle ORM).
+// SARAS : PostgreSQL schema (Drizzle ORM).
 // Covers institutions (early childhood, schools, colleges), universities,
-// degrees, disciplines, programs, scholarships, exams, consultancies,
+// degrees, disciplines, programmes, scholarships, exams, consultancies,
 // short-term courses, vacancies, the 7-criterion objective institutional
 // scoring system, study notes, verified past & model exam papers,
 // CMS-editable landing-page sections, custom CMS pages, media assets,
@@ -178,6 +178,8 @@ export const institutions = pgTable(
     logo: text("logo"),
     logoSource: text("logo_source"), // official_upload | official_website | institution_provided
     logoVerified: boolean("logo_verified").notNull().default(false),
+    logoSize: text("logo_size").default("large"),
+    logoPosition: text("logo_position").default("bottom-left"),
     brochure: text("brochure"),
     description: text("description"),
     content: text("content"),
@@ -260,6 +262,8 @@ export const universities = pgTable("universities", {
   logo: text("logo"),
   logoSource: text("logo_source"),
   logoVerified: boolean("logo_verified").notNull().default(false),
+    logoSize: text("logo_size").default("large"),
+    logoPosition: text("logo_position").default("bottom-left"),
   featuredImage: text("featured_image"),
   contact: jsonb("contact").$type<Record<string, unknown> | null>(),
   videos: jsonb("videos").$type<unknown[] | null>(),

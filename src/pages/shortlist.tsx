@@ -12,7 +12,7 @@ export const metadata = {
   title: META.title,
   description: META.description,
   alternates: { canonical: canonical("/shortlist") },
-  // Personal, localStorage-backed workspace — no indexable content.
+  // Personal, localStorage-backed workspace : no indexable content.
   robots: { index: false, follow: true },
 };
 

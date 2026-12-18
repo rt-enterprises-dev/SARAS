@@ -1,4 +1,4 @@
-// SARAS Institutional Scoring System — Phase 4.
+// SARAS Institutional Scoring System : Phase 4.
 // Seven objective criteria, each 0–100 and individually verified. The overall
 // score is the weighted average of *verified* criteria only, so an unverified
 // criterion never contributes a number. Nothing here is invented: when a

@@ -120,13 +120,14 @@ export const INITIAL_CMS_PAGES: CmsPageRow[] = [...cmsPages];
 export const INITIAL_SITE_CONFIG: Record<string, string> = {
   ...SEED_SITE_CONFIG,
   ...LEGAL_DEFAULT_CONFIG,
-  seo_home_title: "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal",
+  seo_home_title: "SARAS | Schools, Colleges, Universities & Student Jobs in Nepal",
 };
 
 export const store = {
   siteConfig: { ...INITIAL_SITE_CONFIG } as Record<string, string>,
   popularSearches: [...SEED_POPULAR_SEARCHES],
   landingSections: [] as LandingSectionRow[],
+  landingSectionDrafts: [] as LandingSectionRow[],
   cmsPages,
   studyNotes: [...studyNotes, ...EXTRA_NOTES],
   examPapers: [...BASE_EXAM_PAPERS],

@@ -11,7 +11,7 @@ import { CATEGORY_IMAGES } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
-const TITLE = "Past & Model Exam Papers — Verified Year by Year";
+const TITLE = "Past & Model Exam Papers | Verified Year by Year";
 const DESCRIPTION =
   "Previous-year examination papers and clearly separated model papers for Nepal, organised by year, subject, level and board. Exam year and source are shown on every paper.";
 

@@ -1,12 +1,14 @@
 // Shared, framework-agnostic site configuration (safe to import from client and server).
 // Navigation, footer, section copy and SEO metadata for SARAS.
 import createDOMPurify from "dompurify";
+import { isBundledAssetValue, resolveBundledAsset } from "@/lib/local-assets";
 
 export const SITE = {
   name: "SARAS",
-  tagline: "Wisdom, Education & Career",
+  tagline:
+    "Inspired by Goddess Saraswati, SARAS connects students with schools, colleges, universities, scholarships, and career opportunities through one trusted education platform.",
   url: "https://saras.edu.np",
-  title: "SARAS — Schools, Colleges, Universities & Student Jobs in Nepal",
+  title: "SARAS | Schools, Colleges, Universities & Student Jobs in Nepal",
   description:
     "Inspired by Goddess Saraswati. Discover schools, colleges, universities, degrees, scholarships, study notes, and student jobs across Nepal in one calm place.",
   logo: "/images/saras-lockup.svg",
@@ -20,7 +22,7 @@ export const SITE = {
  */
 export const RETIRED_SECTIONS = new Set(["blogs", "news", "events", "watch", "materials"]);
 
-/** Primary header links (visible on desktop) — every core pillar in 7 crisp words. */
+/** Primary header links (visible on desktop) : every core pillar in 7 crisp words. */
 export const NAV_PRIMARY = [
   { href: "/schools", label: "Schools" },
   { href: "/colleges", label: "Colleges" },
@@ -40,12 +42,13 @@ export const NAV_MORE = [
   { href: "/past-papers", label: "Past Papers" },
   { href: "/early-childhood", label: "Early Childhood" },
   { href: "/suggested-colleges", label: "Suggested Colleges" },
-  { href: "/programs", label: "Programs" },
+  { href: "/programs", label: "Programmes" },
   { href: "/consultancy", label: "Study Abroad" },
   { href: "/short-term-courses", label: "Skill Courses" },
   { href: "/shortlist", label: "My Shortlist" },
   { href: "/brand", label: "Brand & Logo" },
   { href: "/membership", label: "For Institutions" },
+  { href: "/register-institution", label: "Register Institution" },
   { href: "/contact", label: "Contact Us" },
 ];
 
@@ -88,9 +91,82 @@ export const FOOTER_GROUPS = [
   },
 ];
 
+export type NavLink = { href: string; label: string };
+
+function parseNavLinks(raw: string | undefined, fallback: NavLink[]): NavLink[] {
+  if (!raw?.trim()) return fallback;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    const links = parsed
+      .map((item) => {
+        const record = item as { href?: unknown; label?: unknown };
+        const href = typeof record.href === "string" ? safeHref(record.href) : undefined;
+        const label = typeof record.label === "string" ? record.label.trim() : "";
+        return href && label ? { href, label } : null;
+      })
+      .filter((item): item is NavLink => Boolean(item));
+    return links.length > 0 ? links : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Header links, overridable from Settings > Navigation (falls back to the built-in menu). */
+export function getNavPrimary(config: Record<string, string>): NavLink[] {
+  return parseNavLinks(config.nav_primary, NAV_PRIMARY);
+}
+
+export function getNavMore(config: Record<string, string>): NavLink[] {
+  return parseNavLinks(config.nav_more, NAV_MORE);
+}
+
+export type FooterGroup = { header: string; links: { title: string; href: string }[] };
+
+/** Footer link columns, overridable from Settings > Navigation (falls back to the built-in columns). */
+export function getFooterGroups(config: Record<string, string>): FooterGroup[] {
+  const fallback = FOOTER_GROUPS.map((g) => ({
+    header: g.header,
+    links: g.links.map((l) => ({ title: l.title, href: l.href })),
+  }));
+  const raw = config.footer_groups;
+  if (!raw?.trim()) return fallback;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    const groups = parsed
+      .map((item) => {
+        const record = item as { header?: unknown; links?: unknown };
+        const header = typeof record.header === "string" ? record.header.trim() : "";
+        const links = Array.isArray(record.links)
+          ? record.links
+              .map((link) => {
+                const entry = link as { title?: unknown; href?: unknown };
+                const href = typeof entry.href === "string" ? safeHref(entry.href) : undefined;
+                const title = typeof entry.title === "string" ? entry.title.trim() : "";
+                return href && title ? { title, href } : null;
+              })
+              .filter((link): link is { title: string; href: string } => Boolean(link))
+          : [];
+        return header && links.length > 0 ? { header, links } : null;
+      })
+      .filter((group): group is FooterGroup => Boolean(group));
+    return groups.length > 0 ? groups : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Per-page browser title and meta description overrides from Settings > SEO. */
+export function seoOverride(config: Record<string, string>, section: string): { title?: string; description?: string } {
+  const title = config[`seo_page_${section}_title`]?.trim();
+  const description = config[`seo_page_${section}_description`]?.trim();
+  return { title: title || undefined, description: description || undefined };
+}
+
 /** Listing pages (`/[section]`): SEO titles, meta descriptions, H1 copy and banner art. */
 export type ListPageMeta = {
-  title: string; // <title> — keyword-led, under ~60 chars
+  title: string; // <title> | keyword-led, under ~60 chars
   description: string; // meta description, 145–165 chars with primary + secondary keywords
   h1?: string; // on-page heading (shorter, human)
   eyebrow?: string;
@@ -101,7 +177,7 @@ export type ListPageMeta = {
 };
 
 const SUGGESTED_COLLEGES_META: ListPageMeta = {
-  title: "Suggested Colleges by Course in Nepal — Discovery & Comparison",
+  title: "Suggested Colleges by Course in Nepal | Discovery & Comparison",
   description:
     "Explore suggested colleges in Nepal ordered by transparent criteria: course availability, location, verification status, published facilities and profile completeness. Not a paid ranking.",
   h1: "Suggested colleges by course",
@@ -115,7 +191,7 @@ const SUGGESTED_COLLEGES_META: ListPageMeta = {
 
 export const LIST_PAGES: Record<string, ListPageMeta> = {
   colleges: {
-    title: "Colleges in Nepal — Courses, Affiliations & Directory",
+    title: "Colleges in Nepal | Courses, Affiliations & Directory",
     description:
       "Compare colleges in Nepal by course, province, district, university affiliation, ownership and verification status. Filter BSc CSIT, BIT, BBA, BBS, BHM and more.",
     h1: "Colleges in Nepal",
@@ -129,25 +205,25 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   "suggested-colleges": SUGGESTED_COLLEGES_META,
   "top-colleges": SUGGESTED_COLLEGES_META,
   schools: {
-    title: "Schools & +2 in Nepal — Science, Management & A-Levels",
+    title: "Schools & +2 in Nepal | Science, Management & A-Levels",
     description:
       "Browse schools, preschools and +2 higher secondary institutions in Nepal by province, district, stage and ownership, with clearly labelled verification status.",
     h1: "Schools in Nepal",
     eyebrow: "School directory",
     intro:
-      "Compare schools, preschools and +2 or A-Level pathways across Nepal — stages, locations, published programmes and verification status in one place.",
+      "Compare schools, preschools and +2 or A-Level pathways across Nepal: stages, locations, published programmes and verification status in one place.",
     banner: "/images/edu-school-plus2.jpg",
     bannerAlt: "Illustrative photograph of higher secondary school students in a courtyard",
     keywords: ["+2 schools in nepal", "schools after SEE", "A level schools nepal", "science +2 kathmandu"],
   },
   universities: {
-    title: "Universities in Nepal — Programs & Affiliations",
+    title: "Universities in Nepal | Programmes & Affiliations",
     description:
-      "Explore universities in Nepal including Tribhuvan, Kathmandu, Purbanchal and Pokhara University, with locations, programs and affiliated colleges listed on SARAS.",
+      "Explore universities in Nepal including Tribhuvan, Kathmandu, Purbanchal and Pokhara University, with locations, programmes and affiliated colleges listed on SARAS.",
     h1: "Universities",
     eyebrow: "University directory",
     intro:
-      "Affiliating universities in Nepal — explore locations, verification status, objective scores and the colleges linked to each university on SARAS.",
+      "Affiliating universities in Nepal: explore locations, verification status, objective scores and the colleges linked to each university on SARAS.",
     banner: "/images/edu-abroad.jpg",
     bannerAlt: "Illustrative photograph of a sunlit university colonnade and quadrangle lawn",
     keywords: ["universities in nepal", "tribhuvan university", "kathmandu university", "university affiliation nepal"],
@@ -155,7 +231,7 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   degree: {
     title: "Degrees & Courses in Nepal | BSc CSIT, BIT, BBA, MBA, MBBS",
     description:
-      "Explore bachelor's and master's degrees in Nepal — overview, duration, related disciplines and listed colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
+      "Explore bachelor's and master's degrees in Nepal: overview, duration, related disciplines and listed colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
     h1: "Degrees & courses",
     eyebrow: "Degree catalogue",
     intro:
@@ -165,7 +241,7 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
     keywords: ["BSc CSIT", "BIT nepal", "BBA course", "MBA in nepal", "MBBS eligibility", "degree courses nepal"],
   },
   disciplines: {
-    title: "Fields of Study in Nepal — IT, Engineering, Medicine, Law",
+    title: "Fields of Study in Nepal | IT, Engineering, Medicine, Law",
     description:
       "Browse every field of study in Nepal: information technology, engineering, management, medical sciences, law, hospitality, humanities and agriculture.",
     h1: "Fields of study",
@@ -176,12 +252,12 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
     keywords: ["fields of study nepal", "IT courses", "engineering disciplines", "medical courses nepal"],
   },
   programs: {
-    title: "Academic Programs in Nepal — Duration, Curriculum & Eligibility",
+    title: "Academic Programmes in Nepal | Duration, Curriculum & Eligibility",
     description:
       "Search academic program guides in Nepal covering +2, A-Levels, bachelor's and master's study, with duration, delivery mode, curriculum and career pathways.",
     h1: "Academic programs",
-    eyebrow: "Program catalogue",
-    intro: "Program-level guides for Nepal: duration, delivery mode, eligibility guidance, curriculum overview and career pathways.",
+    eyebrow: "Programme catalogue",
+    intro: "Programme-level guides for Nepal: duration, delivery mode, eligibility guidance, curriculum overview and career pathways.",
     banner: "/images/study-minimal.jpg",
     bannerAlt: "Minimal study desk with notebook and laptop in a sunlit library",
     keywords: ["university programs nepal", "program eligibility", "semester system nepal"],
@@ -200,7 +276,7 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   news: {
     title: "Education News & Admission Notices Nepal 2026",
     description:
-      "Latest admission notices, exam results, scholarship announcements and education news from Nepali colleges, schools and universities — updated daily.",
+      "Latest admission notices, exam results, scholarship announcements and education news from Nepali colleges, schools and universities: updated daily.",
     h1: "News & notices",
     eyebrow: "Newsroom",
     intro: "Admission notices, result publications, scholarship calls and university circulars, newest first.",
@@ -220,18 +296,18 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
     keywords: ["education fair nepal", "university orientation", "student events kathmandu"],
   },
   scholarship: {
-    title: "Scholarships in Nepal 2026 — Merit, Need-Based & Abroad",
+    title: "Scholarships in Nepal 2026 | Merit, Need-Based & Abroad",
     description:
       "Find open scholarships for Nepali students: merit-based, need-based, government and international awards with amounts, eligibility and deadlines.",
     h1: "Scholarships",
     eyebrow: "Funding your studies",
-    intro: "Merit, need-based, government and international scholarships open to Nepali students — with amounts and application deadlines.",
+    intro: "Merit, need-based, government and international scholarships open to Nepali students: with amounts and application deadlines.",
     banner: "/images/edu-convocation.jpg",
     bannerAlt: "Graduate holding a degree folder on a sunlit university lawn",
     keywords: ["scholarships in nepal", "merit scholarship", "study abroad scholarship", "scholarship deadline"],
   },
   consultancy: {
-    title: "Study Abroad Consultancies in Nepal — Listed & Compared",
+    title: "Study Abroad Consultancies in Nepal | Listed & Compared",
     description:
       "Compare education consultancies in Nepal for study abroad, with listed destinations, licence verification status and contact details.",
     h1: "Study abroad consultancies",
@@ -244,7 +320,7 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
   "short-term-courses": {
     title: "Short-Term Skill Courses & Training in Nepal 2026",
     description:
-      "Short professional courses in Nepal — IT, language, IELTS/PTE prep, design, hospitality and business skills with fees, duration, schedule and seats.",
+      "Short professional courses in Nepal: IT, language, IELTS/PTE prep, design, hospitality and business skills with fees, duration, schedule and seats.",
     h1: "Short-term courses",
     eyebrow: "Skill up fast",
     intro: "Short professional courses and workshops with fees, duration, class schedule, mode and available seats.",
@@ -253,12 +329,12 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
     keywords: ["short term courses nepal", "IELTS classes kathmandu", "skill training nepal"],
   },
   exams: {
-    title: "Entrance Exams in Nepal 2026 — Dates, Fees & Syllabus",
+    title: "Entrance Exams in Nepal 2026 | Dates, Fees & Syllabus",
     description:
       "Complete entrance exam calendar for Nepal: IOE, CEE/MEC, CMAT, KUUMAT, CSIT, BIT and BCA exams with dates, fees, syllabus and past questions.",
     h1: "Entrance exams",
     eyebrow: "Dates, fees & syllabus",
-    intro: "Entrance and board exam details — opening and closing dates, fees, full marks, syllabus and past questions.",
+    intro: "Entrance and board exam details: opening and closing dates, fees, full marks, syllabus and past questions.",
     banner: "/images/edu-past-papers.jpg",
     bannerAlt: "Neatly stacked archival examination booklets and study papers on a desk",
     keywords: ["IOE entrance", "CEE exam nepal", "CMAT date", "entrance exam syllabus"],
@@ -289,7 +365,7 @@ export const LIST_PAGES: Record<string, ListPageMeta> = {
       "Free and premium study notes for Class 11 and 12 Science, Management and Humanities, plus IOE, CEE and entrance exam preparation material in PDF.",
     h1: "Study materials",
     eyebrow: "Study library",
-    intro: "Organised notes and past papers for Class 11–12 and entrance preparation — Physics, Chemistry, Maths, Biology and more.",
+    intro: "Organised notes and past papers for Class 11–12 and entrance preparation: Physics, Chemistry, Maths, Biology and more.",
     banner: "/images/edu-study-notes.jpg",
     bannerAlt: "Open study notebook, eyeglasses and pencil on a wooden desk",
     keywords: ["class 12 notes nepal", "class 11 physics notes", "IOE preparation", "CEE notes pdf"],
@@ -365,10 +441,10 @@ export const LEGAL_PAGES: Record<string, { title: string; configKey: string; des
   },
 };
 
-/** Tool, career and static pages — same SEO structure as listing pages. */
+/** Tool, career and static pages : same SEO structure as listing pages. */
 export const TOOL_PAGES: Record<string, ListPageMeta> = {
   jobs: {
-    title: "Student Jobs & Internships in Nepal — Internships & Part-Time",
+    title: "Student Jobs & Internships in Nepal | Internships & Part-Time",
     description:
       "Explore internships, student part-time roles, research fellowships and entry-level opportunities in Nepal. Sample preview records are clearly labelled.",
     h1: "Student jobs & internships",
@@ -380,7 +456,7 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
     keywords: ["student jobs nepal", "internships kathmandu", "part time job for students", "freshers jobs nepal"],
   },
   compare: {
-    title: "Compare Colleges in Nepal Side by Side — Fees, Courses & Scores",
+    title: "Compare Colleges in Nepal Side by Side | Fees, Courses & Scores",
     description:
       "Compare up to three Nepali colleges side by side: fees, degrees offered, university affiliation, facilities, contact details, profile completeness and verified institutional scores.",
     h1: "Compare colleges",
@@ -391,12 +467,12 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
     keywords: ["compare colleges nepal", "college comparison tool", "college fees comparison"],
   },
   match: {
-    title: "College Match Quiz — Find Suitable Colleges in Nepal",
+    title: "College Match Quiz | Find Suitable Colleges in Nepal",
     description:
       "Answer four questions about your level, field, location and priorities to surface suggested colleges in Nepal matched to documented profile data.",
     h1: "Find your college match",
     eyebrow: "Guided matchmaker",
-    intro: "Four calm questions matched against documented directory data — level, field, location, ownership and profile details.",
+    intro: "Four calm questions matched against documented directory data: level, field, location, ownership and profile details.",
     banner: "/images/edu-classroom.jpg",
     bannerAlt: "Bright university library reading gallery overlooking misty hills",
     keywords: ["which college is best for me", "college finder nepal", "college match quiz"],
@@ -414,7 +490,7 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
     keywords: ["GPA to percentage nepal", "NEB grade calculator", "college fee calculator", "entrance practice"],
   },
   shortlist: {
-    title: "My Shortlist — Saved Colleges & Application Tracker",
+    title: "My Shortlist | Saved Colleges & Application Tracker",
     description:
       "Save colleges to your shortlist, track each application stage, keep private notes and tick off admission documents in one calm personal workspace.",
     h1: "My shortlist",
@@ -422,14 +498,24 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
     intro: "Organise saved colleges, track application stages, keep private notes and check off admission documents.",
     keywords: ["college shortlist", "application tracker"],
   },
-  brand: {
-    title: "SARAS Brand & Logo — Meaning, Construction & Assets",
+  "register-institution": {
+    title: "Register Your Institution on SARAS | Schools, Colleges & Universities",
     description:
-      "The story and geometry of the SARAS emblem inspired by Goddess Saraswati: bindu, lotus-pen nib, swan wings and open book, plus downloadable SVG assets.",
+      "Claim your existing SARAS listing or request a new profile for your school, college or university in Nepal with verified representative credentials.",
+    h1: "Register your institution",
+    eyebrow: "For institutions",
+    intro:
+      "Search the SARAS directory, request management access to your existing school, college or university profile, or submit a new institution for Super Admin review.",
+    keywords: ["register college nepal", "claim school profile saras", "institution portal nepal"],
+  },
+  brand: {
+    title: "SARAS Brand & Logo | Meaning, Construction & Guidelines",
+    description:
+      "Inspired by Goddess Saraswati, SARAS connects students with schools, colleges, universities, scholarships and careers in one trusted education platform.",
     h1: "The SARAS mark",
     eyebrow: "Visual identity",
     intro:
-      "Named after Goddess Saraswati — wisdom, learning, arts and discernment. Built on a 64 × 64 symmetrical grid so it stays crisp at every scale.",
+      "From discovering the right educational institution to exploring academic programmes, scholarships, and career opportunities, SARAS brings everything students need to shape their future into one accessible platform.",
     banner: "/images/study-minimal.jpg",
     bannerAlt: "Quiet minimal study desk in soft natural light",
     keywords: ["SARAS logo", "brand identity"],
@@ -439,7 +525,7 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
 /** Other static pages built from dynamic data or forms. */
 export const STATIC_PAGES: Record<string, ListPageMeta> = {
   faqs: {
-    title: "FAQs — About Colleges, Admissions & Scholarships in Nepal",
+    title: "FAQs | About Colleges, Admissions & Scholarships in Nepal",
     description:
       "Answers to common questions about finding colleges in Nepal, +2 admissions after SEE, entrance exams, fees, scholarships and studying abroad.",
     h1: "Frequently asked questions",
@@ -448,18 +534,18 @@ export const STATIC_PAGES: Record<string, ListPageMeta> = {
     keywords: ["faq colleges nepal", "admission questions"],
   },
   admission: {
-    title: "Admission Guide Nepal 2026 — Dates, Exams & Application Steps",
+    title: "Admission Guide Nepal 2026 | Dates, Exams & Application Steps",
     description:
       "Nepal admission calendar and guidance: entrance exam dates, application windows, required documents, eligibility and the best programs to apply for.",
     h1: "Admissions",
     eyebrow: "Application season",
-    intro: "Entrance exam dates, application windows and the programs opening soon — all in one calendar view.",
+    intro: "Entrance exam dates, application windows and the programmes opening soon: all in one calendar view.",
     banner: "/images/edu-planning-desk.jpg",
     bannerAlt: "Planning desk with notebook and comparison chart sketch",
     keywords: ["admission nepal 2026", "college admission dates", "entrance exam calendar"],
   },
   career: {
-    title: "Careers at SARAS — Join Our Education Team",
+    title: "Careers at SARAS | Join Our Education Team",
     description: "Open roles at SARAS in Kathmandu: content, partnerships, engineering and student support. See current vacancies and how to apply.",
     h1: "Careers at SARAS",
     eyebrow: "Join the team",
@@ -469,7 +555,7 @@ export const STATIC_PAGES: Record<string, ListPageMeta> = {
     keywords: ["careers nepal", "jobs kathmandu"],
   },
   contact: {
-    title: "Contact SARAS — Colleges, Admissions & Partnership Enquiries",
+    title: "Contact SARAS | Colleges, Admissions & Partnership Enquiries",
     description:
       "Contact the SARAS team for college guidance, admission help, scholarship questions, data corrections or institutional listing and partnership enquiries.",
     h1: "Contact us",
@@ -478,7 +564,7 @@ export const STATIC_PAGES: Record<string, ListPageMeta> = {
     keywords: ["contact saras", "education helpline nepal"],
   },
   membership: {
-    title: "List Your College or School on SARAS — Listings & Partnerships",
+    title: "List Your College or School on SARAS | Listings & Partnerships",
     description:
       "Request a free basic listing or submit verified updates for your school, college, university or organization on SARAS, and enquire about clearly labelled advertising.",
     h1: "For institutions",
@@ -529,10 +615,19 @@ function decodeBasicEntities(input: string): string {
     .replace(/&lsquo;/gi, "‘")
     .replace(/&rsquo;/gi, "’")
     .replace(/&ndash;/gi, "–")
-    .replace(/&mdash;/gi, "—")
+    .replace(/&mdash;/gi, ": ")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&amp;/gi, "&");
+}
+
+export function normalizePunctuation(input: string): string {
+  if (input.trim() === "\u2014") return "Not listed";
+  return input
+    .replace(/&mdash;|&#8212;|&#x2014;/gi, ": ")
+    .replace(/\s+\u2014\s+([^.!?]+?)\s+\u2014\s+/g, " ($1) ")
+    .replace(/\s*\u2014\s*/g, ": ")
+    .replace(/\s+--\s+/g, ": ");
 }
 
 export function stripHtml(html: string | null | undefined): string {
@@ -541,7 +636,7 @@ export function stripHtml(html: string | null | undefined): string {
     .replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, " ")
     .replace(/<style\b[\s\S]*?(?:<\/style\s*>|$)/gi, " ")
     .replace(/<[^>]+>/g, " ");
-  return decodeBasicEntities(withoutTags).replace(/\s+/g, " ").trim();
+  return normalizePunctuation(decodeBasicEntities(withoutTags)).replace(/\s+/g, " ").trim();
 }
 
 export function excerpt(html: string | null | undefined, max = 160): string {
@@ -559,9 +654,10 @@ const SAFE_RASTER_DATA_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]
 export function imageSrc(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
   const u = url.trim();
+  if (isBundledAssetValue(u)) return u;
   if (SAFE_RASTER_DATA_RE.test(u)) return u;
   if (!u.startsWith("/") || u.startsWith("//") || u.includes("..") || u.includes("\\")) return undefined;
-  return u.replace(/ /g, "%20");
+  return resolveBundledAsset(u) ?? u.replace(/ /g, "%20");
 }
 
 /** Validates an external HTTP(S) URL or a safe single-slash local path (e.g. /uploads/...). */
@@ -712,7 +808,7 @@ function sanitizeHtmlAllowlist(input: string): string {
     }
 
     if (!closed) {
-      // Unterminated tag at EOF — drop safely.
+      // Unterminated tag at EOF : drop safely.
       break;
     }
 
@@ -822,7 +918,7 @@ export function sanitizeHtml(html: string): string {
         FORBID_ATTR: ["style", "srcdoc", "formaction"],
       })
     : html;
-  return sanitizeHtmlAllowlist(pre);
+  return normalizePunctuation(sanitizeHtmlAllowlist(pre));
 }
 
 export function youtubeEmbed(url: string | null | undefined): string | null {

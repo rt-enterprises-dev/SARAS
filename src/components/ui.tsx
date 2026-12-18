@@ -7,7 +7,7 @@ import { Reveal } from "@/components/motion";
 import { InstitutionCardCover, InstitutionLogo } from "@/components/institution-logo";
 import { SarasLockup } from "@/components/saras-logo";
 import type { InstitutionKind } from "@/lib/media";
-import { FOOTER_GROUPS, SITE, brandCopy, imageSrc, qsHref, safeHttpUrl, sanitizeHtml } from "@/lib/site";
+import { SITE, brandCopy, getFooterGroups, imageSrc, qsHref, safeHttpUrl, sanitizeHtml } from "@/lib/site";
 
 export function Placeholder({
   title,
@@ -50,6 +50,8 @@ export function ItemCard({
   index = 0,
   eyebrow,
   quickAction,
+  imageLabel,
+  compact,
 }: {
   href: string;
   image?: string | null;
@@ -64,6 +66,8 @@ export function ItemCard({
   index?: number;
   eyebrow?: string;
   quickAction?: ReactNode;
+  imageLabel?: string;
+  compact?: boolean;
 }) {
   const img = imageSrc(image);
   const showCornerLogo = Boolean(img && (imageSrc(logo) || logoKind));
@@ -78,6 +82,7 @@ export function ItemCard({
             ) : (
               <Placeholder title={title} logo={logo} kind={logoKind ?? "college"} />
             )}
+            {imageLabel && <span className="absolute bottom-3 right-3 rounded-md bg-black/45 px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.06em] text-white backdrop-blur">{imageLabel}</span>}
             {showCornerLogo && (
               <span className="absolute bottom-3 left-3">
                 <InstitutionLogo name={title} logo={logo} kind={logoKind ?? "college"} size={42} />
@@ -87,13 +92,13 @@ export function ItemCard({
           <div className="flex flex-1 flex-col pt-3.5">
             {eyebrow && <p className="caption mb-1">{eyebrow}</p>}
             {subtitle && <p className="text-[12px] font-medium tracking-[-0.005em] text-[#86868b]">{subtitle}</p>}
-            <h3 className="mt-0.5 flex items-start gap-1 text-[17px] font-semibold leading-snug tracking-[-0.015em] text-[#1d1d1f] transition-colors group-hover:text-[#1f3a93]">
+            <h3 className={`mt-0.5 flex items-start gap-1 ${compact ? "text-[15.5px] leading-[1.3]" : "text-[17px]"} font-semibold tracking-[-0.015em] text-[#1d1d1f] transition-colors group-hover:text-[#1f3a93]`}>
               <span className="line-clamp-2">{title}</span>
               <span className="arrow-nudge mt-[3px] shrink-0 text-[#c7c7cc] group-hover:text-[#1f3a93]" aria-hidden>
                 ›
               </span>
             </h3>
-            {body && <p className="mt-1.5 line-clamp-2 text-[14px] leading-relaxed text-[#86868b]">{body}</p>}
+            {body && <p className={`mt-1.5 line-clamp-2 leading-relaxed text-[#86868b] ${compact ? "text-[13px]" : "text-[14px]"}`}>{body}</p>}
             {badges.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {badges.slice(0, 3).map((b) => (
@@ -504,6 +509,8 @@ export function Footer({ config }: { config: Record<string, string> }) {
     { key: "social_linkedin", label: "LinkedIn", href: safeHttpUrl(config.social_linkedin) },
   ].filter((s): s is { key: string; label: string; href: string } => Boolean(s.href));
 
+  const groups = getFooterGroups(config);
+  const brandLogo = imageSrc(config.brand_logo);
   const contactEmail = config.contact_email || SITE.email;
   const phone = config.contact_phone?.trim();
   const address = config.contact_address?.trim() || "Kathmandu, Nepal";
@@ -514,11 +521,11 @@ export function Footer({ config }: { config: Record<string, string> }) {
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:grid-cols-5">
           <div className="col-span-2 lg:col-span-1">
             <Link href="/" aria-label="SARAS home" className="inline-flex">
-              <SarasLockup size="sm" />
+              {brandLogo ? <img src={brandLogo} alt="SARAS" className="h-8 w-auto" /> : <SarasLockup size="sm" />}
             </Link>
             <p className="mt-3.5 max-w-[230px] text-[12px] leading-relaxed text-[#6e7178]">
-              Inspired by Goddess Saraswati — bringing schools, universities, scholarships, and student jobs together
-              with clarity.
+              {config.brand_statement?.trim() ||
+                "Inspired by Goddess Saraswati. One trusted place for schools, colleges, universities, scholarships and student jobs in Nepal."}
             </p>
             <Link href="/brand" className="mt-2.5 inline-block text-[11.5px] font-medium text-[#8b6829] hover:underline">
               The SARAS mark &amp; logo ›
@@ -528,7 +535,7 @@ export function Footer({ config }: { config: Record<string, string> }) {
             </div>
           </div>
 
-          {FOOTER_GROUPS.map((g) => (
+          {groups.map((g) => (
             <div key={g.header}>
               <h4 className="text-[12px] font-semibold text-[#16181d]">{g.header}</h4>
               <ul className="mt-3 space-y-2">
@@ -576,7 +583,7 @@ export function Footer({ config }: { config: Record<string, string> }) {
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-black/[0.07] pt-5 text-[12px] text-[#6e7178] md:flex-row md:items-center md:justify-between">
-          <p>Copyright © {year} SARAS. All rights reserved.</p>
+          <p>Copyright © {year} SARAS Education Pvt. Ltd. All rights reserved. The SARAS name and emblem are trademarks of SARAS.</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link href="/terms-and-conditions" className="hover:text-[#16181d] hover:underline">
               Terms

@@ -12,7 +12,11 @@ import {
   campaignAnalytics,
   changePassword,
   deleteEnquiry,
+  STAFF_ROLE_LABEL,
+  currentRole,
   exportAdminBackup,
+  getSession,
+  importAdminBackup,
   isJobLive,
   listListings,
   listingIsVerified,
@@ -25,9 +29,11 @@ import {
   todayStr,
   updateEnquiry,
   campaignStatus,
+  computeSubscriptionStatus,
   type Enquiry,
 } from "@/lib/admin-store";
-import { Button, Card, Empty, Notice, PageTitle, Pill, Select, Stat, Table, TextArea, TextInput, fmtDateTime, fmtNpr, useAdminSync } from "@/components/admin/ui";
+import { Button, Card, Empty, ImageField, Notice, PageTitle, Pill, Select, Stat, Table, TextArea, TextInput, fmtDate, fmtDateTime, fmtNpr, useAdminSync } from "@/components/admin/ui";
+import { getFooterGroups, getNavMore, getNavPrimary, type FooterGroup } from "@/lib/site";
 import { ADVERTISER_CATEGORIES } from "@/components/admin/AdsAdmin";
 
 /* ------------------------------------------------------------------ */
@@ -49,8 +55,38 @@ export function Dashboard() {
   const previewJobs = d.jobs.filter((j) => isJobLive(j, today) && j.isSample).length;
   const pendingJobs = d.jobs.filter((j) => j.review === "pending").length;
   const newEnquiries = d.enquiries.filter((e) => e.status === "new").length;
+  const subscriptionCounts = { active: 0, expiring_soon: 0, expired: 0, suspended: 0, cancelled: 0 };
+  for (const subscription of d.subscriptions ?? []) {
+    const status = computeSubscriptionStatus(subscription);
+    subscriptionCounts[status] += 1;
+  }
+  const pendingSubmissions = (d.profileSubmissions ?? []).filter((submission) => submission.status === "pending").length;
+  const pendingRegistrations = (d.registrationRequests ?? []).filter((r) => r.status === "submitted" || r.status === "under_review").length;
   const unreviewedNotes = d.studyNotes.filter((n) => n.reviewStatus !== "reviewed").length;
 
+  const statusCounts = {
+    published: d.listings.filter((l) => l.status === "published").length,
+    draft: d.listings.filter((l) => l.status === "draft").length,
+    archived: d.listings.filter((l) => l.status === "archived").length,
+    verified: d.listings.filter((l) => l.verification.status === "verified").length,
+    pending: d.listings.filter((l) => l.verification.status === "pending").length,
+    rejected: d.listings.filter((l) => l.verification.status === "rejected").length,
+    suspended: d.listings.filter((l) => l.verification.status === "suspended").length,
+  };
+  const publishedScholarships = d.scholarships.filter((s) => s.status === "published").length;
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const start = Date.now() - (11 - i) * 7 * 86400000;
+    const end = start + 7 * 86400000;
+    return d.audit.filter((a) => {
+      const time = new Date(a.at).getTime();
+      return time >= start && time < end;
+    }).length;
+  });
+  const statusSeries = (status: string) =>
+    Array.from({ length: 12 }, (_, i) => {
+      const cutoff = Date.now() - (11 - i) * 7 * 86400000;
+      return d.listings.filter((l) => l.status === status && new Date(l.createdAt).getTime() <= cutoff).length;
+    });
   const notes: { tone: "amber" | "red" | "blue"; text: string; href: string }[] = [];
   if (a.pendingApproval > 0) notes.push({ tone: "amber", text: `${a.pendingApproval} campaign(s) waiting for approval`, href: "/admin/advertising" });
   if (a.pendingPayment > 0) notes.push({ tone: "amber", text: `${a.pendingPayment} approved paid campaign(s) awaiting payment confirmation`, href: "/admin/advertising/payments" });
@@ -58,6 +94,11 @@ export function Dashboard() {
   if (unverified > 0) notes.push({ tone: "blue", text: `${unverified} organization(s) are currently unverified`, href: "/admin/organizations" });
   if (pendingJobs > 0) notes.push({ tone: "amber", text: `${pendingJobs} job(s) waiting for review`, href: "/admin/jobs" });
   if (newEnquiries > 0) notes.push({ tone: "blue", text: `${newEnquiries} new enquiry(ies)`, href: "/admin/enquiries" });
+  if (pendingRegistrations > 0) notes.push({ tone: "amber", text: `${pendingRegistrations} institution registration request(s) awaiting approval`, href: "/admin/registrations" });
+  if (pendingSubmissions > 0) notes.push({ tone: "amber", text: `${pendingSubmissions} institution profile submission(s) awaiting review`, href: "/admin/submissions" });
+  if (subscriptionCounts.expiring_soon > 0) notes.push({ tone: "amber", text: `${subscriptionCounts.expiring_soon} subscription(s) expiring within 30 days`, href: "/admin/subscriptions" });
+  const draftCount = Object.keys(d.landingSectionDrafts ?? {}).length;
+  if (draftCount > 0) notes.push({ tone: "amber", text: `${draftCount} unpublished homepage draft(s)`, href: "/admin/content" });
   d.listings.forEach((l) => {
     if (l.verification.expiresAt && l.verification.expiresAt < today) notes.push({ tone: "red", text: `Verification expired: ${l.name}`, href: `/admin/organizations/${l.id}` });
   });
@@ -71,10 +112,10 @@ export function Dashboard() {
 
   return (
     <>
-      <PageTitle title="Dashboard" description="Live counts from the records in this console. Nothing on this page is estimated or sample data." />
+      <PageTitle title="Dashboard" description="Live counts from the records in this console. Nothing on this page is estimated or sample data." action={<Link href="/" className="chip">View live website</Link>} />
       <div className="mb-5">
         <Notice kind="warn">
-          <strong>Prototype environment:</strong> This console currently stores records and sessions in browser storage. It is <strong>not</strong> a production backend — see <code>docs/LAUNCH-READINESS-AND-COSTS.md</code> for required server-side migration before launch.
+          <strong>Prototype environment:</strong> This console currently stores records and sessions in browser storage. It is <strong>not</strong> a production backend: see <code>docs/LAUNCH-READINESS-AND-COSTS.md</code> for required server-side migration before launch.
         </Notice>
       </div>
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -89,14 +130,20 @@ export function Dashboard() {
         <Stat label="Active campaigns" value={a.active} hint={`${a.pendingApproval} approval · ${a.pendingPayment} payment`} />
         <Stat label="Available ad slots" value={`${rep.availableSlots} / ${rep.totalSlots}`} hint={`${rep.activeReservations} active reservation(s)`} />
         <Stat label="Confirmed revenue" value={fmtNpr(a.revenue)} hint={`Outstanding: ${fmtNpr(a.pendingRevenue)}`} />
+        <Stat label="Institution status" value={`${statusCounts.published} / ${statusCounts.draft}`} hint={`published / draft · ${statusCounts.archived} archived`} />
+        <Stat label="Verification" value={`${statusCounts.verified} verified`} hint={`${statusCounts.pending} pending · ${statusCounts.rejected} rejected · ${statusCounts.suspended} suspended`} />
+        <Stat label="Scholarships" value={publishedScholarships} hint={`${d.scholarships.length} total records`} />
+        <Stat label="Subscriptions" value={subscriptionCounts.active} hint={`${subscriptionCounts.expiring_soon} expiring soon · ${subscriptionCounts.expired} expired`} />
+        <Stat label="Registration requests" value={pendingRegistrations} hint={`${(d.registrationRequests ?? []).length} total applications`} />
+        <Stat label="Institution submissions" value={pendingSubmissions} hint="Pending administrator review" />
         <Stat label="New enquiries" value={newEnquiries} hint={`${d.enquiries.length} total · measured`} />
         <Stat label="Impressions" value={a.impressions.toLocaleString("en-US")} hint="Measured" />
         <Stat label="Clicks" value={a.clicks.toLocaleString("en-US")} hint={`CTR ${a.ctr.toFixed(2)}%`} />
         <Stat label="Advertisers" value={rep.advertisersTotal} hint={`${rep.advertisersActive} active`} />
-        <Stat label="Subscriptions" value="Not built" hint="Deferred to Phase 4" />
+        <Stat label="Payments" value="Manual" hint="Verified in Advertising" />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Notifications">
+        <Card title="Needs attention">
           {notes.length === 0 ? (
             <p className="text-[13.5px] text-[#6e7178]">Nothing needs attention.</p>
           ) : (
@@ -118,8 +165,60 @@ export function Dashboard() {
             <Link href="/admin/advertising/advertisers" className="chip">Advertisers</Link>
             <Link href="/admin/locations" className="chip">Locations</Link>
             <Link href="/admin/audit" className="chip">Audit log</Link>
+            <Link href="/admin/content" className="chip">Homepage sections</Link>
+            <Link href="/admin/colleges" className="chip">Add college</Link>
+            <Link href="/admin/schools" className="chip">Add school</Link>
+            <Link href="/admin/catalogue" className="chip">Add course</Link>
+            <Link href="/admin/resources" className="chip">Add scholarship</Link>
+            <Link href="/admin/jobs" className="chip">Add job</Link>
+            <Link href="/admin/settings" className="chip">Navigation &amp; brand</Link>
           </div>
           <p className="mt-5 text-[12.5px] text-[#86868b]">Placements configured: {listPlacements().filter((p) => p.active).length} active. Organizations listed without verification are shown as “Unverified”.</p>
+        </Card>
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <Card title="Platform activity">
+          <p className="mb-3 text-[12.5px] text-[#6e7178]">Administrative actions recorded per week, measured from the audit log.</p>
+          <ActivityChart points={weeks} label="Actions" color="#1f3a93" />
+        </Card>
+        <Card title="Institution growth">
+          <p className="mb-3 text-[12.5px] text-[#6e7178]">Published and draft institution records accumulated over time.</p>
+          <div className="space-y-4">
+            <div><p className="mb-1 text-[12px] font-medium text-[#424245]">Published</p><ActivityChart points={statusSeries("published")} label="Published" color="#1d8a4e" /></div>
+            <div><p className="mb-1 text-[12px] font-medium text-[#424245]">Draft</p><ActivityChart points={statusSeries("draft")} label="Draft" color="#b88c3e" /></div>
+          </div>
+        </Card>
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <Card title="Recent administrative activity">
+          {d.audit.length === 0 ? (
+            <p className="text-[13.5px] text-[#6e7178]">No actions have been recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-black/[0.06]">
+              {d.audit.slice(0, 8).map((a, i) => (
+                <li key={i} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-[13px]">
+                  <span className="min-w-0 flex-1"><span className="font-medium text-[#16181d]">{a.action}</span> <span className="text-[#6e7178]">{a.summary}</span></span>
+                  <span className="shrink-0 text-[11.5px] text-[#86868b]">{a.actor} · {fmtDateTime(a.at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Recent registrations and content updates">
+          {[...d.listings].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8).length === 0 ? (
+            <p className="text-[13.5px] text-[#6e7178]">No institution records yet.</p>
+          ) : (
+            <ul className="divide-y divide-black/[0.06]">
+              {[...d.listings].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8).map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+                  <span className="min-w-0 truncate"><Link href={`/admin/organizations/${l.id}`} className="font-medium text-[#1f3a93] hover:underline">{l.name}</Link> <span className="text-[#6e7178]">· {l.status}</span></span>
+                  <span className="shrink-0 text-[11.5px] text-[#86868b]">{fmtDate(l.updatedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </>
@@ -286,7 +385,7 @@ function EnquiryDetail({ enquiry, onSaved, onDeleted }: { enquiry: Enquiry; onSa
   return (
     <div className="space-y-4 text-[13.5px]">
       <p><span className="text-[#6e7178]">From:</span> {enquiry.name} · {enquiry.email}{enquiry.phone ? ` · ${enquiry.phone}` : ""}</p>
-      <p><span className="text-[#6e7178]">Subject:</span> {enquiry.subject || "—"}{enquiry.organizationName ? ` · Org: ${enquiry.organizationName}` : ""}</p>
+      <p><span className="text-[#6e7178]">Subject:</span> {enquiry.subject || "Not listed"}{enquiry.organizationName ? ` · Org: ${enquiry.organizationName}` : ""}</p>
       {enquiry.consentAt && <p className="text-[12px] text-[#1a7a45]">Privacy consent recorded: {fmtDateTime(enquiry.consentAt)}</p>}
       <p className="whitespace-pre-line rounded-[12px] bg-[#fbfbfa] p-3 leading-relaxed">{enquiry.message}</p>
       <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value as Enquiry["status"])} options={[{ value: "new", label: "New" }, { value: "in_progress", label: "In progress" }, { value: "resolved", label: "Resolved" }, { value: "archived", label: "Archived" }]} />
@@ -338,6 +437,80 @@ export function AuditAdmin() {
   );
 }
 
+function ActivityChart({ points, label, color }: { points: number[]; label: string; color: string }) {
+  const max = Math.max(1, ...points);
+  return (
+    <div>
+      <div className="flex h-24 items-end gap-1.5" aria-label={`${label}: ${points.join(", ")}`}>
+        {points.map((value, i) => (
+          <div key={i} className="flex-1 rounded-t-[4px] transition-all" style={{ height: `${Math.max(4, Math.round((value / max) * 100))}%`, backgroundColor: color }} title={`${label}: ${value}`} />
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-[10.5px] text-[#86868b]"><span>12 weeks ago</span><span>Today</span></div>
+    </div>
+  );
+}
+
+const SEO_SECTIONS: { value: string; label: string }[] = [
+  { value: "colleges", label: "Colleges" },
+  { value: "schools", label: "Schools" },
+  { value: "universities", label: "Universities" },
+  { value: "degree", label: "Degrees" },
+  { value: "disciplines", label: "Fields of study" },
+  { value: "programs", label: "Programmes" },
+  { value: "scholarship", label: "Scholarships" },
+  { value: "exams", label: "Entrance exams" },
+  { value: "consultancy", label: "Study abroad" },
+  { value: "short-term-courses", label: "Skill courses" },
+  { value: "jobs", label: "Student jobs" },
+  { value: "notes", label: "Study notes" },
+  { value: "past-papers", label: "Past papers" },
+  { value: "compare", label: "Compare colleges" },
+  { value: "match", label: "Match quiz" },
+  { value: "tools", label: "Student tools" },
+  { value: "brand", label: "Brand and logo" },
+];
+
+function validHref(href: string): boolean {
+  return href.startsWith("/") || /^https:\/\//i.test(href);
+}
+
+/** Parses "Label | /path" lines. Returns null when any non-empty line is malformed. */
+function parseLinkLines(text: string): { label: string; href: string }[] | null {
+  const out: { label: string; href: string }[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split("|").map((part) => part.trim());
+    if (parts.length !== 2 || !parts[0] || !parts[1] || !validHref(parts[1])) return null;
+    out.push({ label: parts[0], href: parts[1] });
+  }
+  return out.length > 0 ? out : null;
+}
+
+/** Parses "Group | Label | /path" lines into footer groups, preserving order. */
+function parseFooterLines(text: string): FooterGroup[] | null {
+  const groups: FooterGroup[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split("|").map((part) => part.trim());
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2] || !validHref(parts[2])) return null;
+    const existing = groups.find((g) => g.header === parts[0]);
+    if (existing) existing.links.push({ title: parts[1], href: parts[2] });
+    else groups.push({ header: parts[0], links: [{ title: parts[1], href: parts[2] }] });
+  }
+  return groups.length > 0 ? groups : null;
+}
+
+function linkLines(links: { label: string; href: string }[]): string {
+  return links.map((link) => `${link.label} | ${link.href}`).join("\n");
+}
+
+function footerLines(groups: FooterGroup[]): string {
+  return groups.flatMap((g) => g.links.map((l) => `${g.header} | ${l.title} | ${l.href}`)).join("\n");
+}
+
 /* ------------------------------------------------------------------ */
 /* Settings                                                             */
 /* ------------------------------------------------------------------ */
@@ -354,6 +527,20 @@ export function SettingsAdmin() {
     social_linkedin: d.settings.social_linkedin ?? "",
   });
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [navPrimaryText, setNavPrimaryText] = useState(() => linkLines(getNavPrimary(d.settings)));
+  const [navMoreText, setNavMoreText] = useState(() => linkLines(getNavMore(d.settings)));
+  const [footerText, setFooterText] = useState(() => footerLines(getFooterGroups(d.settings)));
+  const [brandVals, setBrandVals] = useState({
+    brand_accent: d.settings.brand_accent ?? "",
+    brand_statement: d.settings.brand_statement ?? "",
+    brand_heading_font: d.settings.brand_heading_font ?? "system",
+  });
+  const [brandLogo, setBrandLogo] = useState<string | null>(d.settings.brand_logo?.trim() ? d.settings.brand_logo : null);
+  const [brandFavicon, setBrandFavicon] = useState<string | null>(d.settings.brand_favicon?.trim() ? d.settings.brand_favicon : null);
+  const [seoSection, setSeoSection] = useState("colleges");
+  const [seoTitle, setSeoTitle] = useState(d.settings.seo_page_colleges_title ?? "");
+  const [seoDescription, setSeoDescription] = useState(d.settings.seo_page_colleges_description ?? "");
+  const session = getSession();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [next2, setNext2] = useState("");
@@ -379,9 +566,59 @@ export function SettingsAdmin() {
     setMsg(r.ok ? { kind: "success", text: "Website settings saved and published." } : { kind: "error", text: r.error ?? "Could not save settings." });
   };
 
+  const saveNavigation = () => {
+    const primary = parseLinkLines(navPrimaryText);
+    const more = parseLinkLines(navMoreText);
+    const footer = parseFooterLines(footerText);
+    if (!primary || !more || !footer) {
+      setMsg({ kind: "error", text: "Check the link lines: use “Label | /path” for menus and “Group | Label | /path” for the footer. Paths must start with / or https://." });
+      return;
+    }
+    if (primary.length > 10 || more.length > 20) {
+      setMsg({ kind: "error", text: "Keep up to 10 main menu links and 20 More menu links." });
+      return;
+    }
+    const r = setSettings({
+      nav_primary: JSON.stringify(primary),
+      nav_more: JSON.stringify(more),
+      footer_groups: JSON.stringify(footer),
+    });
+    setMsg(r.ok ? { kind: "success", text: "Navigation and footer links saved and published." } : { kind: "error", text: r.error ?? "Could not save navigation." });
+  };
+
+  const saveBrand = () => {
+    const accent = brandVals.brand_accent.trim();
+    if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) {
+      setMsg({ kind: "error", text: "Brand accent colour must be a hex colour such as #1f3a93, or left empty for the default." });
+      return;
+    }
+    const r = setSettings({
+      brand_accent: accent,
+      brand_statement: brandVals.brand_statement.trim(),
+      brand_heading_font: brandVals.brand_heading_font === "serif" ? "serif" : "system",
+      brand_logo: (brandLogo ?? "").trim(),
+      brand_favicon: (brandFavicon ?? "").trim(),
+    });
+    setMsg(r.ok ? { kind: "success", text: "Brand settings saved and applied to the live website." } : { kind: "error", text: r.error ?? "Could not save brand settings." });
+  };
+
+  const saveSeoPage = () => {
+    const r = setSettings({
+      [`seo_page_${seoSection}_title`]: seoTitle.trim(),
+      [`seo_page_${seoSection}_description`]: seoDescription.trim(),
+    });
+    setMsg(r.ok ? { kind: "success", text: "Search title saved for this page." } : { kind: "error", text: r.error ?? "Could not save the search title." });
+  };
+
+  const onSeoSection = (section: string) => {
+    setSeoSection(section);
+    setSeoTitle(d.settings[`seo_page_${section}_title`] ?? "");
+    setSeoDescription(d.settings[`seo_page_${section}_description`] ?? "");
+  };
+
   return (
     <>
-      <PageTitle title="Settings" description="Website identity, search metadata and the Super Admin password." />
+      <PageTitle title="Settings" description="Website identity, navigation, brand, search metadata and the Super Admin password." />
       {msg && <div className="mb-5"><Notice kind={msg.kind === "error" ? "error" : "success"}>{msg.text}</Notice></div>}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Search metadata and contact">
@@ -444,16 +681,102 @@ export function SettingsAdmin() {
                 a.download = `saras-full-backup-${todayStr()}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                setMsg({ kind: "success", text: "Full JSON backup downloaded (password hashes excluded; contains enquiries/payment records — keep private)." });
+                setMsg({ kind: "success", text: "Full JSON backup downloaded (password hashes excluded; contains enquiries/payment records: keep private)." });
               }}
             >
               Export full backup
             </Button>
+            <label className="chip cursor-pointer">
+              Restore JSON backup
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  if (!window.confirm(`Restore SARAS data from "${file.name}"? Current records in this console will be replaced by the backup while keeping active passwords intact.`)) return;
+                  const raw = await file.text();
+                  const r = importAdminBackup(raw);
+                  setMsg(r.ok ? { kind: "success", text: `Backup "${file.name}" restored and synced to the website.` } : { kind: "error", text: r.error ?? "Could not restore backup." });
+                }}
+              />
+            </label>
           </div>
           <p className="mt-4 text-[12.5px] leading-relaxed text-[#86868b]">
             Security notice: this console stores its data in the browser. For production, the same records, file uploads, authorization checks and audit log must run on the server behind PostgreSQL. Do not treat browser storage as secure or permanent.
           </p>
         </Card>
+        <Card title="Navigation and footer" className="lg:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextArea label="Main menu links" rows={8} value={navPrimaryText} onChange={(e) => setNavPrimaryText(e.target.value)} hint="One link per line: Label | /path (up to 10)" />
+            <TextArea label="More menu links" rows={8} value={navMoreText} onChange={(e) => setNavMoreText(e.target.value)} hint="One link per line: Label | /path (up to 20)" />
+            <TextArea label="Footer link columns" rows={10} value={footerText} onChange={(e) => setFooterText(e.target.value)} hint="One link per line: Group | Label | /path. Repeat the group name for more links in that column." />
+            <div className="rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+              <p className="font-medium text-[#16181d]">How this works</p>
+              <p className="mt-1">These lines replace the header menus and footer columns on the live website. Keep paths internal (starting with /) unless they point to an official external page. Clearing a field restores the built-in SARAS menu.</p>
+            </div>
+          </div>
+          <div className="mt-4"><Button onClick={saveNavigation}>Save navigation</Button></div>
+        </Card>
+
+        <Card title="Brand and identity" className="lg:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <TextInput label="Accent colour (hex)" value={brandVals.brand_accent} onChange={(e) => setBrandVals({ ...brandVals, brand_accent: e.target.value })} hint="Default #1f3a93. Links and primary buttons use this colour." />
+              <input
+                type="color"
+                aria-label="Pick accent colour"
+                value={/^#[0-9a-f]{6}$/i.test(brandVals.brand_accent.trim()) ? brandVals.brand_accent.trim() : "#1f3a93"}
+                onChange={(e) => setBrandVals({ ...brandVals, brand_accent: e.target.value })}
+                className="mt-2 h-9 w-16 cursor-pointer rounded-[8px] border border-black/[0.1] bg-white p-0.5"
+              />
+            </div>
+            <Select
+              label="Heading typography"
+              value={brandVals.brand_heading_font}
+              onChange={(e) => setBrandVals({ ...brandVals, brand_heading_font: e.target.value })}
+              options={[
+                { value: "system", label: "System sans (SARAS default)" },
+                { value: "serif", label: "Serif headings" },
+              ]}
+            />
+            <TextArea label="Footer brand statement" rows={3} value={brandVals.brand_statement} onChange={(e) => setBrandVals({ ...brandVals, brand_statement: e.target.value })} hint="Shown under the logo in the footer. Leave empty for the default SARAS statement." />
+            <ImageField label="Custom header logo (optional)" value={brandLogo} onChange={setBrandLogo} maxBytes={LIMITS.logoBytes} hint="JPG, PNG or WebP. Replaces the SARAS lockup in the header and footer." />
+            <ImageField label="Favicon (optional)" value={brandFavicon} onChange={setBrandFavicon} maxBytes={LIMITS.logoBytes} hint="Small square image used in the browser tab." />
+            <div className="rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+              <p className="font-medium text-[#16181d]">Brand page</p>
+              <p className="mt-1">The public <Link href="/brand" className="font-medium text-[#1f3a93] hover:underline">Brand and Logo page</Link> presents the official identity and guidelines. Brand files are part of the website itself and are not offered for download.</p>
+            </div>
+          </div>
+          <div className="mt-4"><Button onClick={saveBrand}>Save brand settings</Button></div>
+        </Card>
+
+        <Card title="Page search titles (SEO)" className="lg:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Select label="Page" value={seoSection} onChange={(e) => onSeoSection(e.target.value)} options={SEO_SECTIONS} />
+            <TextInput label="Browser and search title" value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} hint="Leave empty to keep the built-in title." />
+            <TextArea label="Meta description" rows={3} value={seoDescription} onChange={(e) => setSeoDescription(e.target.value)} hint="Shown in search results. Leave empty to keep the built-in description." />
+            <div className="rounded-[12px] border border-black/[0.07] bg-[#fbfbfa] p-4 text-[12.5px] leading-relaxed text-[#6e7178]">
+              <p className="font-medium text-[#16181d]">Scope</p>
+              <p className="mt-1">These titles apply to the browser tab, search results and social sharing for the chosen page. The on-page heading and layout do not change. Homepage title and description are edited in the card above.</p>
+            </div>
+          </div>
+          <div className="mt-4"><Button onClick={saveSeoPage}>Save search title</Button></div>
+        </Card>
+
+        <Card title="Team access" className="lg:col-span-2">
+          <dl className="grid gap-3 text-[13.5px] md:grid-cols-3">
+            <div><dt className="text-[#6e7178]">Signed in as</dt><dd className="font-medium">{session?.email ?? "No active session"}</dd></div>
+            <div><dt className="text-[#6e7178]">Active role</dt><dd className="font-medium">{STAFF_ROLE_LABEL[currentRole()]}</dd></div>
+            <div><dt className="text-[#6e7178]">Staff accounts</dt><dd className="font-medium">{(d.staff ?? []).filter((s) => s.active).length} active + 1 Super Admin</dd></div>
+          </dl>
+          <p className="mt-4 text-[12.5px] leading-relaxed text-[#86868b]">
+            Manage named staff accounts and passwords under <Link href="/admin/staff" className="font-medium text-[#1f3a93] hover:underline">Users &amp; staff</Link>.
+          </p>
+        </Card>
+
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 "use client";
-// Phase 3.3, 3.4 & 3.6 — Advertising inventory calendar, manual payment verification,
+// Phase 3.3, 3.4 & 3.6 : Advertising inventory calendar, manual payment verification,
 // and measured business reporting. Zero fake bookings, zero fake sold-out statuses,
 // and uploaded payment screenshots NEVER auto-confirm payment.
 import { useState } from "react";
@@ -155,7 +155,7 @@ export function AdsCalendarAdmin() {
                   <tr key={r.id}>
                     <td className="px-2 py-2.5 font-medium">{r.label}</td>
                     <td className="px-2 py-2.5 text-[#424245]">{r.exclusive ? "Exclusive hold" : "Reservation"}</td>
-                    <td className="px-2 py-2.5 text-[#424245]">{r.advertiserName || "—"}</td>
+                    <td className="px-2 py-2.5 text-[#424245]">{r.advertiserName || "Not listed"}</td>
                     <td className="px-2 py-2.5 whitespace-nowrap">{fmtDate(r.startDate)}</td>
                     <td className="px-2 py-2.5 whitespace-nowrap">{fmtDate(r.endDate)}</td>
                     <td className="px-2 py-2.5"><Pill tone="amber">Reserved</Pill></td>
@@ -274,7 +274,7 @@ export function PaymentsAdmin() {
                   <td className="px-2 py-2.5 text-[#424245]">{p.advertiserName}</td>
                   <td className="px-2 py-2.5 tabular-nums">{fmtNpr(p.agreedPrice)}</td>
                   <td className="px-2 py-2.5"><Pill tone={PAY_TONE[p.status]}>{PAYMENT_STATUS_LABEL[p.status]}</Pill></td>
-                  <td className="px-2 py-2.5 font-mono text-[12px] text-[#6e7178]">{p.receiptNumber || "—"}</td>
+                  <td className="px-2 py-2.5 font-mono text-[12px] text-[#6e7178]">{p.receiptNumber || "Not listed"}</td>
                   <td className="px-2 py-2.5 text-right">
                     <button type="button" onClick={() => setSelected(p.id)} className="font-medium text-[#1f3a93] hover:underline">Review</button>
                   </td>
@@ -314,7 +314,7 @@ function PaymentForm({ campaigns, onDone, onReport }: { campaigns: ReturnType<ty
   return (
     <Card title="Record payment submission">
       <p className="mb-4 text-[13px] text-[#6e7178]">
-        New submissions with a proof screenshot are saved as <strong>Proof submitted</strong> — never confirmed automatically. After checking your actual bank/wallet statement, open the record and click <strong>Confirm payment</strong>.
+        New submissions with a proof screenshot are saved as <strong>Proof submitted</strong>: never confirmed automatically. After checking your actual bank/wallet statement, open the record and click <strong>Confirm payment</strong>.
       </p>
       <div className="grid gap-4 md:grid-cols-3">
         <Select
@@ -457,7 +457,7 @@ export function BusinessReportAdmin() {
         action={<Link href="/admin/advertising" className="text-[13px] font-medium text-[#1f3a93] hover:underline">← Advertising</Link>}
       />
       <div className="mb-5">
-        <Notice kind="info">Data basis: <strong>Measured</strong> ({r.basis}). Every figure below comes directly from actual advertiser, campaign, payment, reservation and impression/click counters in this console. Subscriptions are not built yet (Phase 4).</Notice>
+        <Notice kind="info">Data basis: <strong>Measured</strong> ({r.basis}). Advertising figures come directly from stored advertiser, campaign, payment, reservation and impression/click records. Institution subscriptions are managed separately in the Subscriptions section; advertising and subscription revenue must not be combined.</Notice>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">

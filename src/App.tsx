@@ -22,7 +22,7 @@ import {
   popularSearches,
 } from "@/lib/queries";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
-import { LEGAL_PAGES, LIST_PAGES, RETIRED_SECTIONS, SITE, STATIC_PAGES } from "@/lib/site";
+import { LEGAL_PAGES, LIST_PAGES, RETIRED_SECTIONS, SITE, STATIC_PAGES, imageSrc } from "@/lib/site";
 import type { Metadata } from "@/shims/next";
 import {
   NotFoundError,
@@ -52,6 +52,9 @@ import ShortlistPage, { metadata as shortlistMeta } from "@/pages/shortlist";
 import ToolsPage, { metadata as toolsMeta } from "@/pages/tools";
 import SectionPage, { generateMetadata as sectionMeta } from "@/pages/section";
 import DetailPage, { generateMetadata as detailMeta } from "@/pages/section-detail";
+import PreviewProfilePage from "@/pages/preview-profile";
+import InstitutionPage from "@/pages/institution";
+import RegisterInstitutionPage from "@/pages/register-institution";
 import { AdminConsole } from "@/components/admin/AdminConsole";
 import { useAdminSync } from "@/components/admin/ui";
 import { AdSlot } from "@/components/ads";
@@ -147,7 +150,7 @@ class RouteBoundary extends Component<{ resetKey: string; children: ReactNode },
 
 function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metadata | null } {
   if (pathname === "/") {
-    return { node: <HomePage />, meta: homeMeta() };
+    return { node: <HomePage preview={first(sp.preview) === "1"} />, meta: homeMeta() };
   }
 
   const segments = pathname.split("/").filter(Boolean).map(safeDecode);
@@ -159,6 +162,13 @@ function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metad
 
   if (segments.length === 1) {
     switch (section) {
+      case "institution":
+        return { node: <InstitutionPage token={first(sp.token)} />, meta: { title: "Institution account" } };
+      case "register-institution":
+        return {
+          node: <RegisterInstitutionPage initialTab={first(sp.tab)} />,
+          meta: { title: "Register Your Institution" },
+        };
       case "brand":
         return { node: <BrandPage />, meta: brandMeta };
       case "compare":
@@ -194,6 +204,8 @@ function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metad
 
   // Two-segment detail routes (matches src/proxy.ts slug guard)
   switch (section) {
+    case "preview":
+      return { node: <PreviewProfilePage slug={slug} />, meta: { title: "Profile preview" } };
     case "notes":
       return getStudyNote(slug)
         ? { node: <NoteDetailPage params={{ slug }} />, meta: noteDetailMeta({ params: { slug } }) }
@@ -209,7 +221,7 @@ function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metad
     default: {
       const exists =
         section === "colleges" || section === "schools"
-          ? Boolean(getInstitution(slug))
+          ? Boolean(getInstitution(slug, section === "schools" ? "School" : "College"))
           : section === "universities"
             ? Boolean(getUniversity(slug))
             : section === "degree"
@@ -315,6 +327,25 @@ function RootShell() {
           : "index, follow";
     setMeta('meta[name="robots"]', "content", robotsStr);
   }, [meta, pathname, isAdmin]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const accent = config.brand_accent?.trim();
+    if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
+      root.style.setProperty("--accent", accent);
+      root.style.setProperty("--accent-hover", accent);
+    } else {
+      root.style.removeProperty("--accent");
+      root.style.removeProperty("--accent-hover");
+    }
+    if (config.brand_heading_font === "serif") root.dataset.brandFont = "serif";
+    else delete root.dataset.brandFont;
+    const favicon = config.brand_favicon?.trim();
+    const faviconHref = favicon && /^data:image\//i.test(favicon) ? favicon : imageSrc("/favicon.svg") ?? "/favicon.svg";
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"]').forEach((el) => {
+      el.href = faviconHref;
+    });
+  }, [config.brand_accent, config.brand_heading_font, config.brand_favicon]);
 
   const routeKey = `${pathname}?${searchParams.toString()}#${version}`;
 

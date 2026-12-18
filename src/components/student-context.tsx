@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { EASE } from "@/components/motion";
+import { store } from "@/db/store";
 
 export type ApplicationStatus = "Researching" | "Shortlisted" | "Preparing Exam" | "Applied" | "Admitted";
 
@@ -107,7 +108,7 @@ export function StudentProvider({ children }: { children: ReactNode }) {
       const rawCompare = localStorage.getItem(COMPARE_KEY);
       if (rawCompare) {
         const parsed = JSON.parse(rawCompare);
-        if (Array.isArray(parsed)) setCompare((parsed as CompareEntry[]).slice(0, MAX_COMPARE));
+        if (Array.isArray(parsed)) setCompare((parsed as CompareEntry[]).filter((entry) => store.institutions.some((i) => i.slug === entry.slug && i.levels.includes("College"))).slice(0, MAX_COMPARE));
       }
     } catch {
       /* ignore private-mode storage failures */
@@ -181,6 +182,10 @@ export function StudentProvider({ children }: { children: ReactNode }) {
 
   const toggleCompare = useCallback(
     (item: CollegeSummaryInput) => {
+      if (!store.institutions.some((i) => i.slug === item.slug && i.levels.includes("College"))) {
+        flash("College comparison is available for college listings only.");
+        return;
+      }
       if (compareSet.has(item.slug)) {
         persistCompare(compare.filter((x) => x.slug !== item.slug));
         flash("Removed from compare");
@@ -268,7 +273,7 @@ export function HeaderSavedButton() {
 /* ------------------------------------------------------------------ */
 /* Subtle top-right action pills on college & school cards              */
 /* ------------------------------------------------------------------ */
-export function CardQuickActions({ item }: { item: CollegeSummaryInput }) {
+export function CardQuickActions({ item, allowCompare = true }: { item: CollegeSummaryInput; allowCompare?: boolean }) {
   const { ready, isSaved, isCompared, toggleSave, toggleCompare } = useStudent();
   const saved = ready && isSaved(item.slug);
   const compared = ready && isCompared(item.slug);
@@ -279,7 +284,7 @@ export function CardQuickActions({ item }: { item: CollegeSummaryInput }) {
         saved || compared ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover/card:opacity-100 md:focus-within:opacity-100"
       }`}
     >
-      <button
+      {allowCompare && <button
         type="button"
         onClick={(e) => {
           e.preventDefault();
@@ -298,7 +303,7 @@ export function CardQuickActions({ item }: { item: CollegeSummaryInput }) {
         <svg viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {compared ? <path d="m5 12.5 4.2 4.2L19 7" /> : <path d="M8 7h11m-3-3 3 3-3 3M16 17H5m3-3-3 3 3 3" />}
         </svg>
-      </button>
+      </button>}
       <button
         type="button"
         onClick={(e) => {
@@ -340,6 +345,7 @@ export function DetailActionBar({
 
   const saved = ready && isSaved(item.slug);
   const compared = ready && isCompared(item.slug);
+  const canCompare = store.institutions.some((i) => i.slug === item.slug && i.levels.includes("College")) && !item.href.startsWith("/schools/");
 
   useEffect(() => {
     if (!open) return;
@@ -414,7 +420,7 @@ export function DetailActionBar({
           </svg>
           {saved ? "Saved" : "Save"}
         </button>
-        <button
+        {canCompare && <button
           type="button"
           onClick={() => toggleCompare(item)}
           aria-pressed={compared}
@@ -424,7 +430,7 @@ export function DetailActionBar({
             {compared ? <path d="m5 12.5 4.2 4.2L19 7" /> : <path d="M8 7h11m-3-3 3 3-3 3M16 17H5m3-3-3 3 3 3" />}
           </svg>
           {compared ? "Comparing" : "Compare"}
-        </button>
+        </button>}
       </div>
 
       <AnimatePresence>
@@ -511,7 +517,7 @@ export function DetailActionBar({
                     {degreeTitles.length > 0 ? (
                       <select
                         name="program"
-                        aria-label="Program of interest"
+                        aria-label="Programme of interest"
                         defaultValue={degreeTitles[0]}
                         className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] text-[#1d1d1f] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                       >
@@ -525,8 +531,8 @@ export function DetailActionBar({
                     ) : (
                       <input
                         name="program"
-                        aria-label="Program of interest"
-                        placeholder="Program of interest"
+                        aria-label="Programme of interest"
+                        placeholder="Programme of interest"
                         className="w-full rounded-[12px] border border-black/[0.1] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white"
                       />
                     )}

@@ -158,14 +158,14 @@ export function Button({
   );
 }
 
-export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
     <div className="-mx-2 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
         <thead>
           <tr className="border-b border-black/[0.08] text-[11.5px] uppercase tracking-[0.06em] text-[#6e7178]">
             {head.map((h, i) => (
-              <th key={`${h}-${i}`} className="px-2 py-2.5 font-semibold">{h}</th>
+              <th key={i} className="px-2 py-2.5 font-semibold">{h}</th>
             ))}
           </tr>
         </thead>
@@ -286,7 +286,7 @@ export function ImageField({
 }
 
 export function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "Not listed";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kathmandu" });

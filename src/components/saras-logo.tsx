@@ -1,5 +1,5 @@
 // Official SARAS geometric emblem & architectural wordmark.
-// Inspired by Goddess Saraswati — fusing four timeless symbols on a 64×64 grid:
+// Inspired by Goddess Saraswati : fusing four timeless symbols on a 64×64 grid:
 //  • bindu : luminous gold spark of clarity & illumination (Jyoti)
 //  • nib   : central lotus petal sculpted into a calligrapher's fountain-pen nib (Lekhani)
 //  • wings : sweeping outer lotus petals echoing the Hamsa swan of discernment
@@ -54,7 +54,7 @@ export function SarasMark({
         </g>
       )}
 
-      {/* 1. Bindu — poised spark of wisdom (Jyoti) */}
+      {/* 1. Bindu : poised spark of wisdom (Jyoti) */}
       <circle
         cx="32"
         cy="9"

@@ -1,4 +1,4 @@
-// Phase 4 — 7-criterion objective institutional score panel.
+// Phase 4 : 7-criterion objective institutional score panel.
 // Server component: renders the overall verified score, each criterion with
 // verified / pending status, evidence notes and source references, plus the
 // published methodology. No scores are invented: pending criteria show no value.
