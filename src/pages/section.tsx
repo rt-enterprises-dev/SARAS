@@ -48,7 +48,7 @@ import {
   universityOptions,
   type MaterialNode,
 } from "@/lib/queries";
-import { isListingFeatured } from "@/lib/admin-store";
+import { isListingFeatured, isPast } from "@/lib/site-data";
 import {
   LEGAL_PAGES,
   LIST_PAGES,
@@ -853,7 +853,7 @@ export default function SectionPage({ params, searchParams }: Props) {
                     href={`/scholarship/${sc.slug}`}
                     image={sc.featuredImage || CATEGORY_IMAGES.convocation}
                     title={sc.name}
-                    subtitle={sc.category}
+                    subtitle={[isPast(sc.deadlineOn) ? "Closed" : "", sc.category].filter(Boolean).join(" · ")}
                     body={excerpt(sc.description, 130)}
                     footer={[sc.amount, sc.applicationDeadline ? formatDateLabel(sc.applicationDeadline, "Deadline") : ""].filter(Boolean).join(" · ") || undefined}
                   />
@@ -1169,42 +1169,6 @@ export default function SectionPage({ params, searchParams }: Props) {
     );
   }
 
-  if (section === "admission") {
-    const [exams, programs] = [listExams({ page: 1 }), listPrograms({ page: 1 })];
-    return (
-      <>
-        <SectionHero section="admission" />
-        <div className="container grid grid-cols-1 gap-10 py-10 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <SectionTitle title="Entrance & admission exams" href="/exams" />
-            <ul className="space-y-3">
-              {exams.items.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/exams/${e.slug}`} className="flex items-center justify-between rounded-[14px] border border-black/[0.07] bg-white p-4 transition-colors hover:bg-[#fbfbfd]">
-                    <span className="text-[15px] font-medium text-[#1d1d1f]">{e.title}</span>
-                    <span className="shrink-0 text-[12px] text-[#86868b]">{[e.openingDate && formatDateLabel(e.openingDate, "Opens"), e.closingDate && formatDateLabel(e.closingDate, "Closes")].filter(Boolean).join(" · ") || (e.examDate ? formatDateLabel(e.examDate, "Exam") : "Date to be confirmed")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <SectionTitle title="Popular programs" href="/programs" />
-            <ul className="space-y-2">
-              {programs.items.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/programs/${p.slug}`} className="text-sm font-medium text-[#1f3a93] hover:underline">
-                    {p.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </>
-    );
-  }
-
   if (section === "career") {
     const jobs = listVacancies({ page: 1 });
     const liveRoles = jobs.items.filter((v) => !isPreviewJob(v));
@@ -1274,20 +1238,20 @@ export default function SectionPage({ params, searchParams }: Props) {
         <div className="container pt-10">
           <div className="grid gap-4 rounded-[22px] border border-black/[0.08] bg-[#f5f4f0] p-6 md:grid-cols-2 md:items-center md:p-8">
             <div>
-              <p className="eyebrow">Institution portal</p>
+              <p className="eyebrow">Work with SARAS</p>
               <h2 className="font-display mt-1 text-[1.45rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                Manage your school, college or university on SARAS
+                Put your school, college or university on SARAS
               </h2>
               <p className="mt-2 text-[14px] leading-relaxed text-[#424245]">
-                Search for your existing SARAS listing to claim representative access, or submit a new institution for Super Admin review. Basic listings are free, and verification is independent of paid plans.
+                Send us a new listing, an update or a verification request. Basic listings and verification are free, and paid plans never change them.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 md:justify-end">
               <Link href="/register-institution" className="btn btn-primary">
                 Register your institution
               </Link>
-              <Link href="/institution" className="btn btn-secondary">
-                Institution sign in
+              <Link href="/register-institution?type=update" className="btn btn-secondary">
+                Update a listing
               </Link>
             </div>
           </div>

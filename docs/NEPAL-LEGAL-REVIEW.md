@@ -1,6 +1,6 @@
 # SARAS — Nepal Legal & Regulatory Review Notes (Phase 2.6)
 
-> **Important disclaimer:** This document is a plain-language engineering and compliance checklist, **not** legal or tax advice. Generated website policies (in `src/lib/legal-defaults.ts`) do **not** guarantee legal compliance. Have a qualified advocate (lawyer) and Chartered Accountant / tax adviser in Nepal review your structure, policies, contracts, and tax filings before collecting commercial revenue or launching publicly.
+> **Important disclaimer:** This document is a plain-language engineering and compliance checklist, **not** legal or tax advice. Generated website policies (edited in the admin under Website content, Policies and pages) do **not** guarantee legal compliance. Have a qualified advocate (lawyer) and Chartered Accountant / tax adviser in Nepal review your structure, policies, contracts, and tax filings before collecting commercial revenue or launching publicly.
 
 ---
 

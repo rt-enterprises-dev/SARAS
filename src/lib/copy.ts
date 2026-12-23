@@ -221,13 +221,16 @@ export function publicVerificationLabel(status: string | null | undefined, isVer
     case "verified":
       return "Verified";
     case "pending":
+    case "pending_review":
       return "Pending review";
     case "rejected":
       return "Rejected";
     case "sample":
       return "Sample / demonstration";
-    case "suspended":
-      return "Suspended";
+    case "needs_correction":
+      return "Being corrected";
+    case "expired":
+      return "Needs re-checking";
     case "partially_verified":
       return "Partially verified";
     default:

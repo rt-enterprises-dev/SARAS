@@ -6,27 +6,37 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node tests/recommendations.test.mjs && node tests/server/security.test.mjs && node tests/server/business.test.mjs && node tests/server/launch.test.mjs && node tests/server/browser.test.mjs",
+    "build:live": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "serve": "node scripts/serve.mjs",
+    "test:ui": "node tests/ui/accessibility.test.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
     "dompurify": "^3.5.1",
     "drizzle-orm": "^0.45.4",
     "motion": "^15.0.3",
+    "pg": "^8.23.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "tailwind-merge": "3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/vite": "4.1.17",
     "@types/dompurify": "^3.0.5",
     "@types/node": "22.19.17",
+    "@types/pg": "^8.23.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "axe-core": "^4.14.1",
+    "playwright": "^1.66.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
+    "vite": "^7.3.8",
     "vite-plugin-singlefile": "2.3.0"
   }
 }

@@ -1,0 +1,14 @@
+{
+  // Cloudflare Pages settings for the SARAS website. Secrets are never written here.
+  "name": "saras",
+  "pages_build_output_dir": "./dist-cloudflare",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // The address of the live website, without a slash at the end.
+    "SITE_ORIGIN": "https://YOUR-SITE-ADDRESS",
+    "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co"
+  },
+  // Created with: npx wrangler hyperdrive create saras-db --caching-disabled --connection-string="..."
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "YOUR-HYPERDRIVE-ID" }]
+}

@@ -1,0 +1,310 @@
+{
+ "/": {
+  "title": "SARAS | Schools, Colleges, Universities & Student Jobs in Nepal",
+  "description": "Compare colleges, schools, universities, degrees, scholarships, entrance exams and student jobs in Nepal. Find fees, affiliations, locations and objective institutional scores in one place.",
+  "heading": "Find the right college. Without the guesswork.",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/colleges": {
+  "title": "Colleges in Nepal | Courses, Affiliations & Directory | SARAS",
+  "description": "Compare colleges in Nepal by course, province, district, university affiliation, ownership and verification status. Filter BSc CSIT, BIT, BBA, BBS, BHM and more.",
+  "heading": "Colleges in Nepal",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/suggested-colleges": {
+  "title": "Suggested Colleges by Course in Nepal | Discovery & Comparison | SARAS",
+  "description": "Explore suggested colleges in Nepal ordered by transparent criteria: course availability, location, verification status, published facilities and profile completeness. Not a paid ranking.",
+  "heading": "Suggested colleges by course",
+  "index": true,
+  "image": "/images/edu-campus-life.jpg"
+ },
+ "/schools": {
+  "title": "Schools & +2 in Nepal | Science, Management & A-Levels | SARAS",
+  "description": "Browse schools, preschools and +2 higher secondary institutions in Nepal by province, district, stage and ownership, with clearly labelled verification status.",
+  "heading": "Schools in Nepal",
+  "index": true,
+  "image": "/images/edu-school-plus2.jpg"
+ },
+ "/universities": {
+  "title": "Universities in Nepal | Programmes & Affiliations | SARAS",
+  "description": "Explore universities in Nepal including Tribhuvan, Kathmandu, Purbanchal and Pokhara University, with locations, programmes and affiliated colleges listed on SARAS.",
+  "heading": "Universities",
+  "index": true,
+  "image": "/images/edu-abroad.jpg"
+ },
+ "/degree": {
+  "title": "Degrees & Courses in Nepal | BSc CSIT, BIT, BBA, MBA, MBBS | SARAS",
+  "description": "Explore bachelor's and master's degrees in Nepal: overview, duration, related disciplines and listed colleges offering BSc CSIT, BIT, BCA, BBA, MBA, BHM and MBBS.",
+  "heading": "Degrees & courses",
+  "index": true,
+  "image": "/images/edu-convocation.jpg"
+ },
+ "/disciplines": {
+  "title": "Fields of Study in Nepal | IT, Engineering, Medicine, Law | SARAS",
+  "description": "Browse every field of study in Nepal: information technology, engineering, management, medical sciences, law, hospitality, humanities and agriculture.",
+  "heading": "Fields of study",
+  "index": true,
+  "image": "/images/edu-classroom.jpg"
+ },
+ "/programs": {
+  "title": "Academic Programmes in Nepal | Duration, Curriculum & Eligibility | SARAS",
+  "description": "Search academic program guides in Nepal covering +2, A-Levels, bachelor's and master's study, with duration, delivery mode, curriculum and career pathways.",
+  "heading": "Academic programs",
+  "index": true,
+  "image": "/images/study-minimal.jpg"
+ },
+ "/scholarship": {
+  "title": "Scholarships in Nepal 2026 | Merit, Need-Based & Abroad | SARAS",
+  "description": "Find open scholarships for Nepali students: merit-based, need-based, government and international awards with amounts, eligibility and deadlines.",
+  "heading": "Scholarships",
+  "index": true,
+  "image": "/images/edu-convocation.jpg"
+ },
+ "/consultancy": {
+  "title": "Study Abroad Consultancies in Nepal | Listed & Compared | SARAS",
+  "description": "Compare education consultancies in Nepal for study abroad, with listed destinations, licence verification status and contact details.",
+  "heading": "Study abroad consultancies",
+  "index": true,
+  "image": "/images/edu-abroad.jpg"
+ },
+ "/short-term-courses": {
+  "title": "Short-Term Skill Courses & Training in Nepal 2026 | SARAS",
+  "description": "Short professional courses in Nepal: IT, language, IELTS/PTE prep, design, hospitality and business skills with fees, duration, schedule and seats.",
+  "heading": "Short-term courses",
+  "index": true,
+  "image": "/images/study-minimal.jpg"
+ },
+ "/exams": {
+  "title": "Entrance Exams in Nepal 2026 | Dates, Fees & Syllabus | SARAS",
+  "description": "Complete entrance exam calendar for Nepal: IOE, CEE/MEC, CMAT, KUUMAT, CSIT, BIT and BCA exams with dates, fees, syllabus and past questions.",
+  "heading": "Entrance exams",
+  "index": true,
+  "image": "/images/edu-past-papers.jpg"
+ },
+ "/vacancies": {
+  "title": "Vacancies & Career Openings in Nepal | SARAS",
+  "description": "Current job vacancies and career openings at SARAS and partner organisations across Nepal, with role details and application steps.",
+  "heading": "Vacancies",
+  "index": true,
+  "image": "/images/edu-careers.jpg"
+ },
+ "/search": {
+  "title": "Search schools, colleges, notes & past papers | SARAS",
+  "description": "Search the SARAS directory by institution, education level, district, degree, university, subject and year. Find schools, colleges, universities, study notes and examination papers.",
+  "heading": "Search",
+  "index": false,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/faqs": {
+  "title": "FAQs | About Colleges, Admissions & Scholarships in Nepal | SARAS",
+  "description": "Answers to common questions about finding colleges in Nepal, +2 admissions after SEE, entrance exams, fees, scholarships and studying abroad.",
+  "heading": "Frequently asked questions",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/admission": {
+  "title": "Admission Guide Nepal 2026 | Dates, Exams & Application Steps | SARAS",
+  "description": "Nepal admission calendar and guidance: entrance exam dates, application windows, required documents, eligibility and the best programs to apply for.",
+  "heading": "Admission calendar",
+  "index": true,
+  "image": "/images/edu-planning-desk.jpg"
+ },
+ "/career": {
+  "title": "Careers at SARAS | Join Our Education Team | SARAS",
+  "description": "Open roles at SARAS in Kathmandu: content, partnerships, engineering and student support. See current vacancies and how to apply.",
+  "heading": "Careers at SARAS",
+  "index": true,
+  "image": "/images/edu-careers.jpg"
+ },
+ "/contact": {
+  "title": "Contact SARAS | Colleges, Admissions & Partnership Enquiries | SARAS",
+  "description": "Contact the SARAS team for college guidance, admission help, scholarship questions, data corrections or institutional listing and partnership enquiries.",
+  "heading": "Contact us",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/membership": {
+  "title": "List Your College or School on SARAS | Listings & Partnerships | SARAS",
+  "description": "Request a free basic listing or submit verified updates for your school, college, university or organization on SARAS, and enquire about clearly labelled advertising.",
+  "heading": "For institutions",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/jobs": {
+  "title": "Student Jobs & Internships in Nepal | Internships & Part-Time | SARAS",
+  "description": "Explore internships, student part-time roles, research fellowships and entry-level opportunities in Nepal. Sample preview records are clearly labelled.",
+  "heading": "Student jobs & internships",
+  "index": true,
+  "image": "/images/edu-careers.jpg"
+ },
+ "/compare": {
+  "title": "Compare Colleges in Nepal Side by Side | Fees, Courses & Scores | SARAS",
+  "description": "Compare up to three Nepali colleges side by side: fees, degrees offered, university affiliation, facilities, contact details, profile completeness and verified institutional scores.",
+  "heading": "Compare colleges",
+  "index": true,
+  "image": "/images/edu-planning-desk.jpg"
+ },
+ "/match": {
+  "title": "College Match Quiz | Find Suitable Colleges in Nepal | SARAS",
+  "description": "Answer four questions about your level, field, location and priorities to surface suggested colleges in Nepal matched to documented profile data.",
+  "heading": "Find your college match",
+  "index": true,
+  "image": "/images/edu-classroom.jpg"
+ },
+ "/tools": {
+  "title": "Student Tools | GPA Converter, Fee Calculator, Entrance Practice | SARAS",
+  "description": "Free tools for Nepali students: NEB GPA to percentage converter with eligibility check, tuition and scholarship calculator, entrance practice questions, focus timer.",
+  "heading": "Student tools",
+  "index": true,
+  "image": "/images/edu-planning-desk.jpg"
+ },
+ "/shortlist": {
+  "title": "My Shortlist | Saved Colleges & Application Tracker | SARAS",
+  "description": "Save colleges to your shortlist, track each application stage, keep private notes and tick off admission documents in one calm personal workspace.",
+  "heading": "My shortlist",
+  "index": false,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/register-institution": {
+  "title": "Send a Request to SARAS | New Listings, Updates and Corrections | SARAS",
+  "description": "Add a school, college or university to SARAS, update a listing, ask for verification, report a mistake, or ask about membership and advertising.",
+  "heading": "Send a request",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/brand": {
+  "title": "SARAS Brand & Logo | Meaning, Construction & Guidelines | SARAS",
+  "description": "Inspired by Goddess Saraswati, SARAS connects students with schools, colleges, universities, scholarships and careers in one trusted education platform.",
+  "heading": "The SARAS mark",
+  "index": true,
+  "image": "/images/saras-lockup.svg"
+ },
+ "/about-us": {
+  "title": "About SARAS | SARAS",
+  "description": "Our mission, inspired by Goddess Saraswati.",
+  "heading": "About SARAS",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/service-pricing": {
+  "title": "Service Pricing | SARAS",
+  "description": "Listing options and pricing for colleges and schools.",
+  "heading": "Service Pricing",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/membership-pricing": {
+  "title": "Membership Pricing | SARAS",
+  "description": "Membership plans for institutions.",
+  "heading": "Membership Pricing",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/promote-college-school": {
+  "title": "Promote Your College and School | SARAS",
+  "description": "How institutions can partner with SARAS.",
+  "heading": "Promote Your College and School",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/terms-and-conditions": {
+  "title": "Terms and Conditions | SARAS",
+  "description": "Terms governing use of the SARAS education discovery platform.",
+  "heading": "Terms and Conditions",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/advertising-policy": {
+  "title": "Advertising Policy | SARAS",
+  "description": "Guidelines for advertisements, manual approval, and editorial independence.",
+  "heading": "Advertising Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/sponsored-content-disclosure": {
+  "title": "Sponsored Content Disclosure | SARAS",
+  "description": "How paid placements and sponsored listings are labelled and separated from organic data.",
+  "heading": "Sponsored Content Disclosure",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/listing-and-verification-policy": {
+  "title": "Listing and Verification Policy | SARAS",
+  "description": "How organizations are listed, reviewed, and labelled across verification statuses.",
+  "heading": "Listing and Verification Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/content-correction-and-removal-policy": {
+  "title": "Content Correction and Removal Policy | SARAS",
+  "description": "How to request corrections, updates, or removal of inaccurate or unauthorised content.",
+  "heading": "Content Correction and Removal Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/contact-and-complaints-policy": {
+  "title": "Contact and Complaints Policy | SARAS",
+  "description": "How SARAS receives, reviews, and responds to enquiries and complaints.",
+  "heading": "Contact and Complaints Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/privacy-policy": {
+  "title": "Privacy Policy | SARAS",
+  "description": "How SARAS collects, uses, retains, and protects personal information.",
+  "heading": "Privacy Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/refund-and-cancellation-policy": {
+  "title": "Refund and Cancellation Policy | SARAS",
+  "description": "How memberships and advertising can be cancelled and when money is returned.",
+  "heading": "Refund and Cancellation Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/payments-and-subscriptions": {
+  "title": "Payments and Subscriptions | SARAS",
+  "description": "How institutions pay SARAS, how payments are checked, and what happens when a plan ends.",
+  "heading": "Payments and Subscriptions",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/data-retention-policy": {
+  "title": "Data Retention and Deletion Policy | SARAS",
+  "description": "What SARAS keeps, for how long, and how to ask for deletion.",
+  "heading": "Data Retention and Deletion Policy",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/disclaimer": {
+  "title": "Disclaimer | SARAS",
+  "description": "Important scope notices and disclaimers for using SARAS.",
+  "heading": "Disclaimer",
+  "index": true,
+  "image": "/images/hero-campus.jpg"
+ },
+ "/notes": {
+  "title": "Study Notes & Learning Materials | Nepal Curriculum | SARAS",
+  "description": "Free, organised study notes for Nepal: subject-wise and chapter-wise notes, definitions, formulas, short and long questions, numericals and revision summaries.",
+  "heading": "Study notes & learning materials",
+  "index": true,
+  "image": "/images/edu-study-notes.jpg"
+ },
+ "/past-papers": {
+  "title": "Past & Model Exam Papers | Verified Year by Year | SARAS",
+  "description": "Previous-year examination papers and clearly separated model papers for Nepal, organised by year, subject, level and board. Exam year and source are shown on every paper.",
+  "heading": "Past & model exam papers",
+  "index": true,
+  "image": "/images/edu-past-papers.jpg"
+ },
+ "/early-childhood": {
+  "title": "Early Childhood & Schools in Nepal | Playgroup to +2 | SARAS",
+  "description": "Find playgroups, nursery schools, kindergartens, Montessori settings, pre-primary and primary schools in Nepal, with age groups, curriculum, admission details and contact information.",
+  "heading": "Early childhood & schools",
+  "index": true,
+  "image": "/images/edu-early-childhood.jpg"
+ }
+}

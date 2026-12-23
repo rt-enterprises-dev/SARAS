@@ -6,10 +6,10 @@ import { ChipRow, EmptyState, PageHero, SectionTitle } from "@/components/ui";
 import { InstitutionLogo } from "@/components/institution-logo";
 import { StatusPill } from "@/components/ui-extras";
 import { breadcrumbJsonLd, canonical } from "@/lib/seo";
-import { searchFilterOptions, searchWithFacets } from "@/lib/queries";
+import { searchFilterOptions, searchWithFacets, suggestSearch } from "@/lib/queries";
 import { placeLabel } from "@/lib/copy";
 import { inferInstitutionKind } from "@/lib/media";
-import { instHref } from "@/lib/site";
+import { instHref, qsHref } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +125,8 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
     { value: "degrees", label: "Degrees" },
   ];
 
+  const better = q && groups.length === 0 ? suggestSearch(q) : null;
+
   return (
     <>
       <JsonLd
@@ -197,9 +199,9 @@ export default function SearchPage({ searchParams }: { searchParams: Record<stri
           {hasQuery && groups.length === 0 && (
             <EmptyState
               title="No matching results"
-              message="Try a shorter or more general term, or clear a filter to widen the search."
-              href="/search"
-              linkLabel="Clear search"
+              message={better ? `Did you mean “${better}”?` : "Try a shorter or more general term, or clear a filter to widen the search."}
+              href={better ? qsHref("/search", { q: better }) : "/search"}
+              linkLabel={better ? `Search for “${better}”` : "Clear search"}
             />
           )}
           {groups.map((g) => (

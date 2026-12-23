@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { EASE } from "@/components/motion";
 import { formatDate, isPreviewJob, safeHttpUrl, sanitizeHtml } from "@/lib/site";
+import { sendRequest, sentMessage } from "@/lib/api";
 
 export type JobItem = {
   id: number;
@@ -26,6 +27,7 @@ export type JobItem = {
   applyUrl?: string;
   applyEmail?: string;
   experience?: string;
+  checked?: string;
 };
 
 const TYPES = ["All", "Internship", "Part-Time", "Full-Time", "Fellowship", "Contract"] as const;
@@ -42,6 +44,7 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
 
   const [applyStatus, setApplyStatus] = useState<"idle" | "sending" | "ok" | "error">("idle");
   const [applyError, setApplyError] = useState<string | null>(null);
+  const [sent, setSent] = useState("");
 
   useEffect(() => {
     try {
@@ -105,10 +108,7 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
     setApplyStatus("sending");
     setApplyError(null);
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reference = await sendRequest({
           name: fd.get("name"),
           email: fd.get("email"),
           phone: fd.get("phone"),
@@ -124,10 +124,8 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
           kind: "job",
           website_hp: fd.get("website_hp"),
           consent: fd.get("consent") === "on",
-        }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error || "Could not submit application.");
+      setSent(sentMessage(reference));
       setApplyStatus("ok");
       form.reset();
     } catch (err) {
@@ -358,8 +356,9 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                   </h2>
                   <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
                     {active.sponsored && <span className="rounded-full bg-[#b88c3e]/16 px-2.5 py-0.5 font-semibold text-[#8b6829]">Sponsored</span>}
+                    {!isPreviewJob(active) && active.checked && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-medium text-[#424245]">{active.checked}</span>}
                     {active.jobType && <span className="rounded-full bg-[#f5f4f0] px-2.5 py-0.5 font-medium text-[#16181d]">{active.jobType}</span>}
-                    {active.experience && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[#424245]">{active.experience}</span>}
+                    {active.experience && active.experience.length <= 40 && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[#424245]">{active.experience}</span>}
                     {active.stipend && <span className="rounded-full bg-[#1f3a93]/10 px-2.5 py-0.5 font-medium text-[#18307a]">{active.stipend}</span>}
                     {active.deadline && <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[#424245]">Deadline {formatDate(active.deadline) || active.deadline}</span>}
                   </div>
@@ -379,6 +378,12 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                   <div className="prose-saras text-[14.5px]" dangerouslySetInnerHTML={{ __html: sanitizeHtml(active.content) }} />
                 ) : (
                   <p className="text-[14.5px] leading-relaxed text-[#424245]">{active.description}</p>
+                )}
+                {active.experience && active.experience.length > 40 && (
+                  <>
+                    <h3 className="mt-5 text-[16px] font-semibold text-[#16181d]">Who can apply</h3>
+                    <p className="mt-1.5 whitespace-pre-line text-[14.5px] leading-relaxed text-[#424245]">{active.experience}</p>
+                  </>
                 )}
               </div>
 
@@ -406,7 +411,7 @@ export function JobsClient({ jobs }: { jobs: JobItem[] }) {
                   <div className="mt-4 rounded-[14px] bg-[#1a7a45]/[0.07] px-5 py-6 text-center">
                     <p className="text-[15px] font-semibold text-[#135c33]">Application sent</p>
                     <p className="mt-1 text-[13px] text-[#424245]">
-                      Your interest in {active.title} at {active.organization ?? "SARAS"} has been saved.
+                      {sent}
                     </p>
                     <button type="button" onClick={() => setActive(null)} className="btn btn-primary mt-4 !min-h-[36px] !text-[13px]">
                       Done

@@ -406,9 +406,8 @@ function pickStr(value: string | null | undefined, fallback: string): string {
  * Loads all landing-page sections merged with defaults, sorted by `sortOrder`.
  * Never throws on an unseeded database : falls back cleanly to defaults.
  */
-export function getLandingSections(includeHidden = false, includeDrafts = false): LandingSectionData[] {
-  const draftRows = includeDrafts ? store.landingSectionDrafts : [];
-  const rows = [...store.landingSections, ...draftRows].sort((a, b) => a.sortOrder - b.sortOrder);
+export function getLandingSections(includeHidden = false): LandingSectionData[] {
+  const rows = [...store.landingSections].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const byKey = new Map<string, (typeof rows)[number]>();
   for (const row of rows) byKey.set(row.key, row);

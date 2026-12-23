@@ -9,10 +9,15 @@ node_modules/
 out/
 build/
 dist/
+dist-cloudflare/
+.wrangler/
 .turbo/
 
 # Environment — never commit real secrets
 .env
+.dev.vars
+backups/
+certs/
 .env.local
 .env.*.local
 !.env.example
@@ -42,3 +47,4 @@ coverage/
 # `uploads/` to this file. The editorial photography in public/images and the
 # uploaded logos/PDFs in public/uploads are required for the site to render.
 # ---------------------------------------------------------------------------
+.shots/

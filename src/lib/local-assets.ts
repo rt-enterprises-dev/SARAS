@@ -20,6 +20,12 @@ for (const [key, value] of Object.entries(BUNDLED_PUBLIC_MODULES)) {
   }
 }
 
+/** Lets the preview show pictures that were uploaded in this browser. */
+export function registerAsset(publicPath: string, dataUrl: string): void {
+  BUNDLED_ASSET_MAP[publicPath] = dataUrl;
+  BUNDLED_ASSET_VALUES.add(dataUrl);
+}
+
 export function resolveBundledAsset(publicPath: string): string | undefined {
   return BUNDLED_ASSET_MAP[publicPath];
 }

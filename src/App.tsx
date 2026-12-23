@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Header } from "@/components/client";
 import { JsonLd } from "@/components/json-ld";
 import { BackToTop, ScrollProgress } from "@/components/motion";
@@ -22,7 +22,8 @@ import {
   popularSearches,
 } from "@/lib/queries";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
-import { LEGAL_PAGES, LIST_PAGES, RETIRED_SECTIONS, SITE, STATIC_PAGES, imageSrc } from "@/lib/site";
+import { LEGAL_PAGES, LIST_PAGES, RETIRED_SECTIONS, SITE, STATIC_PAGES, TOOL_PAGES, imageSrc } from "@/lib/site";
+import Link from "@/shims/next-link";
 import type { Metadata } from "@/shims/next";
 import {
   NotFoundError,
@@ -36,28 +37,16 @@ import {
 
 import Template from "@/pages/template";
 import NotFound from "@/pages/not-found";
-import HomePage, { generateMetadata as homeMeta } from "@/pages/home";
-import BrandPage, { metadata as brandMeta } from "@/pages/brand";
-import ComparePage, { metadata as compareMeta } from "@/pages/compare";
-import EarlyChildhoodPage, { metadata as earlyMeta } from "@/pages/early-childhood";
-import JobsPage, { metadata as jobsMeta } from "@/pages/jobs";
-import MatchPage, { metadata as matchMeta } from "@/pages/match";
-import NotesPage, { metadata as notesMeta } from "@/pages/notes";
-import NoteDetailPage, { generateMetadata as noteDetailMeta } from "@/pages/note-detail";
-import PastPapersPage, { metadata as papersMeta } from "@/pages/past-papers";
-import PaperDetailPage, { generateMetadata as paperDetailMeta } from "@/pages/past-paper-detail";
-import CmsPageView, { generateMetadata as cmsPageMeta } from "@/pages/cms-page";
-import SearchPage, { metadata as searchMeta } from "@/pages/search";
-import ShortlistPage, { metadata as shortlistMeta } from "@/pages/shortlist";
-import ToolsPage, { metadata as toolsMeta } from "@/pages/tools";
-import SectionPage, { generateMetadata as sectionMeta } from "@/pages/section";
-import DetailPage, { generateMetadata as detailMeta } from "@/pages/section-detail";
-import PreviewProfilePage from "@/pages/preview-profile";
-import InstitutionPage from "@/pages/institution";
-import RegisterInstitutionPage from "@/pages/register-institution";
-import { AdminConsole } from "@/components/admin/AdminConsole";
-import { useAdminSync } from "@/components/admin/ui";
+import Loading from "@/pages/loading";
+import { DraftRibbon } from "@/components/draft-ribbon";
+import { NoticeBar } from "@/components/notice-bar";
+import { loadCatalogue } from "@/lib/api";
+import { SERVER_MODE } from "@/lib/runtime";
+import { useDataVersion } from "@/lib/site-data";
 import { AdSlot } from "@/components/ads";
+
+// The admin is a separate download, so visitors never load it.
+const AdminConsole = lazy(() => import("@/components/admin/AdminConsole"));
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -76,10 +65,10 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-function formatTitle(meta: Metadata | null | undefined): string {
+export function formatTitle(meta: Metadata | null | undefined): string {
   const t = meta?.title;
   if (!t) return SITE.title;
-  if (typeof t === "string") return `${t} | SARAS`;
+  if (typeof t === "string") return /\| SARAS$/.test(t) ? t : `${t} | SARAS`;
   if (t.absolute) return t.absolute;
   if (t.default) return t.default;
   return SITE.title;
@@ -136,9 +125,9 @@ class RouteBoundary extends Component<{ resetKey: string; children: ReactNode },
               <button type="button" onClick={() => this.setState({ kind: "ok" })} className="btn btn-primary">
                 Try again
               </button>
-              <a href="#/" className="btn btn-secondary">
+              <Link href="/" className="btn btn-secondary">
                 Back home
-              </a>
+              </Link>
             </div>
           </div>
         </section>
@@ -148,9 +137,10 @@ class RouteBoundary extends Component<{ resetKey: string; children: ReactNode },
   }
 }
 
-function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metadata | null } {
+export async function resolveRoute(pathname: string, sp: SP): Promise<{ node: ReactNode; meta?: Metadata | null }> {
   if (pathname === "/") {
-    return { node: <HomePage preview={first(sp.preview) === "1"} />, meta: homeMeta() };
+    const page = await import("@/pages/home");
+    return { node: <page.default />, meta: page.generateMetadata() };
   }
 
   const segments = pathname.split("/").filter(Boolean).map(safeDecode);
@@ -162,62 +152,94 @@ function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metad
 
   if (segments.length === 1) {
     switch (section) {
-      case "institution":
-        return { node: <InstitutionPage token={first(sp.token)} />, meta: { title: "Institution account" } };
-      case "register-institution":
+      case "institution": // The old sign-in page. Institutions now send a request instead.
+        return { node: <Redirect to="/register-institution" />, meta: { title: "For institutions" } };
+      case "register-institution": {
+        const page = await import("@/pages/register-institution");
         return {
-          node: <RegisterInstitutionPage initialTab={first(sp.tab)} />,
-          meta: { title: "Register Your Institution" },
+          node: <page.default key={first(sp.type) ?? "new"} initialType={first(sp.type)} initialTab={first(sp.tab)} />,
+          meta: { title: TOOL_PAGES["register-institution"].title, description: TOOL_PAGES["register-institution"].description, alternates: { canonical: "/register-institution" } },
         };
-      case "brand":
-        return { node: <BrandPage />, meta: brandMeta };
-      case "compare":
-        return { node: <ComparePage searchParams={{ slugs: first(sp.slugs) }} />, meta: compareMeta };
-      case "early-childhood":
-        return { node: <EarlyChildhoodPage searchParams={sp} />, meta: earlyMeta };
-      case "jobs":
-        return { node: <JobsPage />, meta: jobsMeta };
-      case "match":
-        return { node: <MatchPage />, meta: matchMeta };
-      case "notes":
-        return { node: <NotesPage searchParams={sp} />, meta: notesMeta };
-      case "past-papers":
-        return { node: <PastPapersPage searchParams={sp} />, meta: papersMeta };
-      case "search":
-        return { node: <SearchPage searchParams={sp} />, meta: searchMeta };
-      case "shortlist":
-        return { node: <ShortlistPage />, meta: shortlistMeta };
-      case "tools": {
-        const tab = first(sp.tab);
-        return { node: <ToolsPage key={tab ?? "gpa"} searchParams={{ tab }} />, meta: toolsMeta };
       }
-      default:
+      case "admission": {
+        // The calendar is its own page; the heading comes from the shared list-page rules.
+        const [page, shared] = await Promise.all([import("@/pages/admission"), import("@/pages/section")]);
+        return { node: <page.default />, meta: shared.generateMetadata({ params: { section } }) };
+      }
+      case "brand": {
+        const page = await import("@/pages/brand");
+        return { node: <page.default />, meta: page.metadata };
+      }
+      case "compare": {
+        const page = await import("@/pages/compare");
+        return { node: <page.default searchParams={{ slugs: first(sp.slugs) }} />, meta: page.metadata };
+      }
+      case "early-childhood": {
+        const page = await import("@/pages/early-childhood");
+        return { node: <page.default searchParams={sp} />, meta: page.metadata };
+      }
+      case "jobs": {
+        const page = await import("@/pages/jobs");
+        return { node: <page.default />, meta: page.metadata };
+      }
+      case "match": {
+        const page = await import("@/pages/match");
+        return { node: <page.default />, meta: page.metadata };
+      }
+      case "notes": {
+        const page = await import("@/pages/notes");
+        return { node: <page.default searchParams={sp} />, meta: page.metadata };
+      }
+      case "past-papers": {
+        const page = await import("@/pages/past-papers");
+        return { node: <page.default searchParams={sp} />, meta: page.metadata };
+      }
+      case "search": {
+        const page = await import("@/pages/search");
+        return { node: <page.default searchParams={sp} />, meta: page.metadata };
+      }
+      case "shortlist": {
+        const page = await import("@/pages/shortlist");
+        return { node: <page.default />, meta: page.metadata };
+      }
+      case "tools": {
+        const page = await import("@/pages/tools");
+        const tab = first(sp.tab);
+        return { node: <page.default key={tab ?? "gpa"} searchParams={{ tab }} />, meta: page.metadata };
+      }
+      default: {
         if (!(section in LIST_PAGES) && !(section in STATIC_PAGES) && !(section in LEGAL_PAGES)) {
           return { node: <NotFound />, meta: { title: "Page not found" } };
         }
+        const page = await import("@/pages/section");
         return {
-          node: <SectionPage params={{ section }} searchParams={sp} />,
-          meta: sectionMeta({ params: { section } }),
+          node: <page.default params={{ section }} searchParams={sp} />,
+          meta: page.generateMetadata({ params: { section } }),
         };
+      }
     }
   }
 
-  // Two-segment detail routes (matches src/proxy.ts slug guard)
+  // Two-segment detail routes (matches the slug guard in the old proxy)
   switch (section) {
-    case "preview":
-      return { node: <PreviewProfilePage slug={slug} />, meta: { title: "Profile preview" } };
     case "notes":
-      return getStudyNote(slug)
-        ? { node: <NoteDetailPage params={{ slug }} />, meta: noteDetailMeta({ params: { slug } }) }
-        : { node: <NotFound />, meta: { title: "Note not found" } };
+      if (!getStudyNote(slug)) return { node: <NotFound />, meta: { title: "Note not found" } };
+      {
+        const page = await import("@/pages/note-detail");
+        return { node: <page.default params={{ slug }} />, meta: page.generateMetadata({ params: { slug } }) };
+      }
     case "past-papers":
-      return getExamPaper(slug)
-        ? { node: <PaperDetailPage params={{ slug }} />, meta: paperDetailMeta({ params: { slug } }) }
-        : { node: <NotFound />, meta: { title: "Paper not found" } };
+      if (!getExamPaper(slug)) return { node: <NotFound />, meta: { title: "Paper not found" } };
+      {
+        const page = await import("@/pages/past-paper-detail");
+        return { node: <page.default params={{ slug }} />, meta: page.generateMetadata({ params: { slug } }) };
+      }
     case "p":
-      return getCmsPage(slug)
-        ? { node: <CmsPageView params={{ slug }} />, meta: cmsPageMeta({ params: { slug } }) }
-        : { node: <NotFound />, meta: { title: "Page not found" } };
+      if (!getCmsPage(slug)) return { node: <NotFound />, meta: { title: "Page not found" } };
+      {
+        const page = await import("@/pages/cms-page");
+        return { node: <page.default params={{ slug }} />, meta: page.generateMetadata({ params: { slug } }) };
+      }
     default: {
       const exists =
         section === "colleges" || section === "schools"
@@ -242,12 +264,30 @@ function resolveRoute(pathname: string, sp: SP): { node: ReactNode; meta?: Metad
                             ? Boolean(getVacancy(slug))
                             : false;
       if (!exists) return { node: <NotFound />, meta: { title: "Not found" } };
+      const page = await import("@/pages/section-detail");
       return {
-        node: <DetailPage params={{ section, slug }} />,
-        meta: detailMeta({ params: { section, slug } }),
+        node: <page.default params={{ section, slug }} />,
+        meta: page.generateMetadata({ params: { section, slug } }),
       };
     }
   }
+}
+
+/** Shown when a page file cannot be downloaded, so nobody faces a blank screen. */
+function LoadFailed({ retry }: { retry: () => void }) {
+  return (
+    <section className="flex min-h-[60vh] items-center bg-white">
+      <div className="container py-16 text-center">
+        <p className="eyebrow">Connection</p>
+        <h1 className="font-display mx-auto mt-3 max-w-xl text-[2rem] font-semibold tracking-[-0.03em] text-[#16181d]">This page could not be loaded.</h1>
+        <p className="mx-auto mt-3 max-w-md text-[15px] text-[#6e7178]">Check your connection and try again. The rest of the website is still here.</p>
+        <div className="mt-6 flex justify-center gap-3">
+          <button type="button" onClick={retry} className="btn btn-primary">Try again</button>
+          <Link href="/" className="btn btn-secondary">Back home</Link>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function pageKeyFor(pathname: string): string {
@@ -263,19 +303,34 @@ function RootShell() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const version = useRouteVersion();
-  const adminVersion = useAdminSync();
+  const dataChanges = useDataVersion();
 
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const waiting = SERVER_MODE && !isAdmin && dataChanges === 0;
+  useEffect(() => {
+    if (waiting) void loadCatalogue().catch(() => window.location.reload());
+  }, [waiting]);
   const config = getSiteConfig();
   const popular = popularSearches();
   const sp = useMemo(() => toSearchRecord(searchParams), [searchParams]);
-  const { node, meta } = useMemo(
-    () =>
-      isAdmin
-        ? { node: null, meta: { title: "Super Admin", robots: { index: false, follow: false } } as Metadata }
-        : resolveRoute(pathname, sp),
-    [isAdmin, pathname, sp, version, adminVersion],
-  );
+  const [route, setRoute] = useState<{ node: ReactNode; meta?: Metadata | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (isAdmin) {
+      setRoute({ node: null, meta: { title: "Super Admin", robots: { index: false, follow: false } } });
+      return;
+    }
+    let live = true;
+    resolveRoute(pathname, sp).then(
+      (r) => live && setRoute(r),
+      () => live && setRoute({ node: <LoadFailed retry={() => setAttempt((n) => n + 1)} />, meta: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [isAdmin, pathname, sp, version, dataChanges, attempt]);
+  const node = route?.node ?? null;
+  const meta = route?.meta ?? null;
 
   // Route internal /... links rendered inside SafeHtml (.prose-saras) via the hash router.
   useEffect(() => {
@@ -341,7 +396,7 @@ function RootShell() {
     if (config.brand_heading_font === "serif") root.dataset.brandFont = "serif";
     else delete root.dataset.brandFont;
     const favicon = config.brand_favicon?.trim();
-    const faviconHref = favicon && /^data:image\//i.test(favicon) ? favicon : imageSrc("/favicon.svg") ?? "/favicon.svg";
+    const faviconHref = (favicon && imageSrc(favicon)) || (imageSrc("/favicon.svg") ?? "/favicon.svg");
     document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"]').forEach((el) => {
       el.href = faviconHref;
     });
@@ -349,10 +404,14 @@ function RootShell() {
 
   const routeKey = `${pathname}?${searchParams.toString()}#${version}`;
 
+  if (waiting) return <div className="min-h-screen" aria-busy="true" />;
+
   if (isAdmin) {
     return (
       <RouteBoundary resetKey={routeKey}>
-        <AdminConsole />
+        <Suspense fallback={<div className="min-h-screen bg-[#f5f4f0]" />}>
+          <AdminConsole />
+        </Suspense>
       </RouteBoundary>
     );
   }
@@ -376,15 +435,17 @@ function RootShell() {
         <JsonLd data={[organizationJsonLd(config), websiteJsonLd()]} />
         <ScrollProgress />
         <Header popular={popular} />
+        <NoticeBar config={config} />
         <main id="main" tabIndex={-1} className="min-h-[60vh] outline-none">
           <RouteBoundary resetKey={routeKey}>
-            <Template key={pathname}>{node}</Template>
+            <Template key={pathname}>{node ?? <Loading />}</Template>
           </RouteBoundary>
         </main>
         <AdSlot page={pageKey} position="page-banner" />
         <Footer config={config} />
         <CompareDock />
         <BackToTop />
+        <DraftRibbon wanted={first(sp.preview) === "1"} />
       </StudentProvider>
     </>
   );

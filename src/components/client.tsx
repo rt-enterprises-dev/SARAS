@@ -10,6 +10,8 @@ import { HeaderSavedButton } from "@/components/student-context";
 import { provinceOfDistrict } from "@/lib/nepal";
 import { getNavMore, getNavPrimary, imageSrc } from "@/lib/site";
 import { getSiteConfig } from "@/lib/queries";
+import { catalogueFetch } from "@/lib/catalogue-query";
+import { sendRequest, sentMessage } from "@/lib/api";
 
 const EASE = [0.28, 0.11, 0.32, 1] as const;
 
@@ -110,7 +112,7 @@ function SearchOverlay({ popular, onClose }: { popular: string[]; onClose: () =>
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        const res = await catalogueFetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
         if (res.ok) {
           const data = (await res.json()) as Hits;
           setHits(flatten(data).slice(0, 18));
@@ -287,6 +289,16 @@ export function Header({ popular }: { popular: string[] }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const openedByHover = useRef(false);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [moreOpen]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { scrollY } = useScroll();
@@ -346,10 +358,25 @@ export function Header({ popular }: { popular: string[] }) {
                 {item.label}
               </Link>
             ))}
-            <div className="relative" onMouseEnter={() => setMoreOpen(true)} onMouseLeave={() => setMoreOpen(false)}>
+            <div
+              ref={moreRef}
+              className="relative"
+              onPointerEnter={(e) => {
+                if (e.pointerType !== "mouse" || moreOpen) return;
+                openedByHover.current = true;
+                setMoreOpen(true);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") setMoreOpen(false);
+              }}
+            >
               <button
                 type="button"
-                onClick={() => setMoreOpen((v) => !v)}
+                onClick={() => {
+                  const keep = openedByHover.current;
+                  openedByHover.current = false;
+                  setMoreOpen((v) => keep || !v);
+                }}
                 aria-expanded={moreOpen}
                 className="flex items-center gap-1 text-[12px] text-[#424245] transition-colors hover:text-[#1d1d1f]"
               >
@@ -700,9 +727,21 @@ export function ShareButtons({ title }: { title: string }) {
   );
 }
 
+/** Puts a message in the right part of the admin inbox. */
+function kindFor(subject: string): string {
+  if (/removal|remove/i.test(subject)) return "removal";
+  if (/complaint/i.test(subject)) return "complaint";
+  if (/scholarship.*correction|correction.*scholarship/i.test(subject)) return "correction_scholarship";
+  if (/correction/i.test(subject)) return "correction_listing";
+  if (/membership/i.test(subject)) return "membership";
+  if (/advert|sponsor|promot/i.test(subject)) return "advertising";
+  return "general";
+}
+
 export function ContactForm({ subject, title = "Send us a message" }: { subject?: string; title?: string }) {
   const [status, setStatus] = useState<"idle" | "sending" | "ok" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState("");
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -711,10 +750,7 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
     setStatus("sending");
     setError(null);
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reference = await sendRequest({
           name: fd.get("name"),
           email: fd.get("email"),
           phone: fd.get("phone"),
@@ -722,15 +758,9 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
           message: fd.get("message"),
           website_hp: fd.get("website_hp"),
           consent: fd.get("consent") === "on",
-          kind: /correction|removal/i.test(String(fd.get("subject") || subject || ""))
-            ? "correction"
-            : /complaint/i.test(String(fd.get("subject") || subject || ""))
-              ? "complaint"
-              : "general",
-        }),
+          kind: kindFor(String(fd.get("subject") || subject || "")),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error || "Something went wrong");
+      setSent(sentMessage(reference));
       setStatus("ok");
       form.reset();
     } catch (err) {
@@ -770,7 +800,7 @@ export function ContactForm({ subject, title = "Send us a message" }: { subject?
         <AnimatePresence>
           {status === "ok" && (
             <motion.p role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13px] font-medium text-[#1a7a45]">
-              Thanks: your message has been saved (stored locally in this preview browser).
+              {sent}
             </motion.p>
           )}
           {status === "error" && (
@@ -792,12 +822,7 @@ export function FooterNewsletter() {
     e.preventDefault();
     setStatus("sending");
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Newsletter subscriber", email, subject: "Newsletter signup", message: "Please add me to the SARAS weekly education digest.", consent: true, kind: "newsletter" }),
-      });
-      if (!res.ok) throw new Error();
+      await sendRequest({ name: "Newsletter subscriber", email, subject: "Newsletter signup", message: "Please add me to the SARAS weekly education digest.", consent: true, kind: "newsletter" });
       setStatus("ok");
       setEmail("");
     } catch {

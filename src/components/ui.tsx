@@ -594,6 +594,15 @@ export function Footer({ config }: { config: Record<string, string> }) {
             <Link href="/disclaimer" className="hover:text-[#16181d] hover:underline">
               Disclaimer
             </Link>
+            <Link href="/data-retention-policy" className="hover:text-[#16181d] hover:underline">
+              Data Retention
+            </Link>
+            <Link href="/payments-and-subscriptions" className="hover:text-[#16181d] hover:underline">
+              Payments
+            </Link>
+            <Link href="/refund-and-cancellation-policy" className="hover:text-[#16181d] hover:underline">
+              Refunds
+            </Link>
             <Link href="/advertising-policy" className="hover:text-[#16181d] hover:underline">
               Advertising Policy
             </Link>

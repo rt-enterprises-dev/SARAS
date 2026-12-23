@@ -13,7 +13,7 @@ import { InstitutionBanner } from "@/components/institution-banner";
 import { ProfileAtAGlance, ProfileLinksCard, ProgrammeTable } from "@/components/institution-profile";
 import { ScoreBadge, ScorePanel } from "@/components/score-panel";
 import { toScoreView } from "@/lib/scoring";
-import { DetailActionBar } from "@/components/student-context";
+import { DetailActionBar, SaveCourseButton } from "@/components/student-context";
 import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { CATEGORY_IMAGES, degreeImage, disciplineImage, inferInstitutionKind, institutionCover, type InstitutionKind } from "@/lib/media";
 import { Reveal, ScrollScale, SectionNav, TextReveal } from "@/components/motion";
@@ -38,7 +38,7 @@ import {
   getVacancy,
 } from "@/lib/queries";
 import { institutionFaqs, institutionSummary, listWords, mapsSearchUrl, placeLabel, publicVerificationLabel, examSummary, consultancySummary, degreeSummary, disciplineSummary, scholarshipSummary, programSummary, universitySummary } from "@/lib/copy";
-import { getConsultancyEvidence, getJobMeta, getListingVerificationMeta, getResourceSourceMeta, todayStr } from "@/lib/admin-store";
+import { getConsultancyEvidence, getJobMeta, getListingVerificationMeta, getResourceSourceMeta, isPast, todayStr } from "@/lib/site-data";
 import {
   dedupeParts,
   excerpt,
@@ -94,7 +94,7 @@ function metaFor(
         degrees: x.degrees,
         universities: x.universities,
       });
-      return { title: x.name, description: summary.slice(0, 300), image: x.featuredImg };
+      return { title: x.name, description: x.metaDescription?.trim() || summary.slice(0, 300), image: x.featuredImg };
     }
     case "universities": {
       const x = getUniversity(slug);
@@ -110,7 +110,8 @@ function metaFor(
     }
     case "programs": {
       const x = getProgram(slug);
-      return x ? { title: x.title, description: excerpt(x.metaDescription ?? x.careers, 160), image: null } : null;
+      // A degree and its programme often have the same name, so the browser title says which one this is.
+      return x ? { title: `${x.title} programme guide`, description: excerpt(x.metaDescription ?? x.careers, 160), image: null } : null;
     }
     case "blogs": {
       const x = getBlog(slug);
@@ -1238,6 +1239,7 @@ function DegreeDetail({ slug }: { slug: string }) {
         <Aside>
           <Card>
             <Facts items={[{ label: "Short name", value: d.shortName }, { label: "Colleges", value: String(d.colleges.length) }]} />
+            <div className="mt-5"><SaveCourseButton slug={d.slug} title={d.title} href={`/degree/${d.slug}`} /></div>
             {d.disciplines.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#86868b]">Disciplines</p>
@@ -1597,6 +1599,12 @@ function ScholarshipDetail({ slug }: { slug: string }) {
         <article className="rounded-[18px] border border-black/[0.07] bg-white p-6 md:p-8 lg:col-span-2">
           <p className="text-[15.5px] leading-[1.75] text-[#424245]">{scholarshipSummary({ name: sc.name, category: sc.category, amount: sc.amount, deadline: sc.applicationDeadline })}</p>
           {sc.description && <SafeHtml html={sc.description} className="mt-4 text-[15px]" />}
+          {sc.eligibility && (
+            <>
+              <h2 className="font-display mt-7 text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Who can apply</h2>
+              <SafeHtml html={sc.eligibility} className="mt-2 text-[15px]" />
+            </>
+          )}
           {(() => {
             const src = getResourceSourceMeta("scholarship", sc.slug);
             if (!src || (!src.sourceReference && !safeHttpUrl(src.sourceUrl))) return null;
@@ -1617,7 +1625,24 @@ function ScholarshipDetail({ slug }: { slug: string }) {
         </article>
         <Aside>
           <Card>
-            <Facts items={[{ label: "Category", value: sc.category }, { label: "Amount", value: sc.amount }, { label: "Deadline", value: formatDate(sc.applicationDeadline) || sc.applicationDeadline }, { label: "Contact", value: sc.contactInfo }]} />
+            <Facts
+              items={[
+                { label: "Provider", value: sc.provider },
+                { label: "Category", value: sc.category },
+                { label: "Level", value: sc.educationLevel },
+                { label: "Location", value: sc.location },
+                { label: "Amount", value: sc.amount },
+                { label: "Opens", value: formatDate(sc.opensOn) },
+                { label: "Deadline", value: [formatDate(sc.applicationDeadline) || sc.applicationDeadline, isPast(sc.deadlineOn) ? "(closed)" : ""].filter(Boolean).join(" ") },
+                { label: "Checked", value: publicVerificationLabel(sc.verificationStatus) },
+                { label: "Contact", value: sc.contactInfo },
+              ]}
+            />
+            {sc.applicationUrl && !isPast(sc.deadlineOn) && (
+              <div className="mt-5">
+                <ExternalLink href={sc.applicationUrl} label="Go to the application" />
+              </div>
+            )}
           </Card>
           <Card>
             <h3 className="mb-3 text-[15px] font-semibold text-[#1d1d1f]">Share</h3>
@@ -1971,6 +1996,19 @@ function VacancyDetail({ slug }: { slug: string }) {
             </p>
           )}
           {v.content ? <SafeHtml html={v.content} /> : <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#424245]">{v.description}</p>}
+          {meta?.experience && (
+            <>
+              <h2 className="font-display mt-7 text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Who can apply</h2>
+              <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#424245]">{meta.experience}</p>
+            </>
+          )}
+          {!preview && safeHttpUrl(v.sourceUrl) && (
+            <p className="mt-6 border-t border-black/[0.07] pt-4 text-[12.5px] text-[#6e7178]">
+              <a href={safeHttpUrl(v.sourceUrl)} target="_blank" rel="noopener noreferrer nofollow" className="text-[#1f3a93] hover:underline">
+                View the original notice ↗
+              </a>
+            </p>
+          )}
           {pdfHref && (
             <a href={pdfHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-8">
               Download job description
@@ -1982,9 +2020,9 @@ function VacancyDetail({ slug }: { slug: string }) {
             <Facts
               items={[
                 { label: "Organisation", value: v.organization },
+                { label: "Checked", value: preview ? null : publicVerificationLabel(v.verificationStatus) },
                 { label: "Category", value: v.category },
                 { label: "Location", value: v.location ?? (v.workMode === "Remote" ? "Nepal (remote)" : null) },
-                { label: "Experience", value: meta?.experience || null },
                 { label: "Deadline", value: formatDate(v.deadline) || v.deadline },
                 { label: "Posted", value: formatDate(v.createdAt) },
               ]}

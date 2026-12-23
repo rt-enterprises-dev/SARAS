@@ -1,3 +1,4 @@
+import { SERVER_MODE } from "@/lib/runtime";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export class NotFoundError extends Error {
@@ -50,9 +51,18 @@ function parseHref(raw: string): RouteLocation & { hash: string } {
   }
 }
 
+/** The address shown in the browser for a page: /colleges on the live site, #/colleges in the preview. */
+export const pageHref = (path: string) => (SERVER_MODE ? path : `#${path}`);
+
 function readInitialLocation(): RouteLocation {
   if (typeof window === "undefined") return { pathname: "/", search: "" };
   const h = window.location.hash;
+  if (SERVER_MODE) {
+    // Old shared links looked like /#/colleges. Send them to the real page.
+    if (h.startsWith("#/")) window.history.replaceState(null, "", h.slice(1));
+    const real = parseHref(window.location.pathname + window.location.search);
+    return { pathname: real.pathname, search: real.search };
+  }
   if (h.startsWith("#/")) {
     const parsed = parseHref(h.slice(1));
     return { pathname: parsed.pathname, search: parsed.search };
@@ -77,6 +87,14 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onHashChange = () => {
       const h = window.location.hash;
+      // An old #/ address clicked while already on the site: send it to the real address.
+      if (SERVER_MODE && h.startsWith("#/")) {
+        window.history.replaceState(null, "", h.slice(1));
+        const real = parseHref(window.location.pathname + window.location.search);
+        setLoc((prev) => (prev.pathname === real.pathname && prev.search === real.search ? prev : { pathname: real.pathname, search: real.search }));
+        return;
+      }
+      if (SERVER_MODE) return;
       if (h.startsWith("#/")) {
         const parsed = parseHref(h.slice(1));
         setLoc((prev) =>
@@ -91,7 +109,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     const onPopState = () => {
       const h = window.location.hash;
       // Ignore bare in-page section anchors (e.g. #overview) so they never reset the hash route to "/".
-      if (h && !h.startsWith("#/")) return;
+      if (!SERVER_MODE && h && !h.startsWith("#/")) return;
       const next = readInitialLocation();
       setLoc((prev) =>
         prev.pathname === next.pathname && prev.search === next.search ? prev : next,
@@ -112,16 +130,17 @@ export function RouterProvider({ children }: { children: ReactNode }) {
       return;
     }
     const parsed = parseHref(href);
-    const targetHash = `#${parsed.pathname}${parsed.search}`;
+    const targetHash = pageHref(`${parsed.pathname}${parsed.search}`);
     try {
       if (mode === "replace") {
         window.history.replaceState(null, "", targetHash);
-      } else if (window.location.hash !== targetHash) {
+      } else if ((SERVER_MODE ? window.location.pathname + window.location.search : window.location.hash) !== targetHash) {
         window.history.pushState(null, "", targetHash);
       }
     } catch {
       try {
-        window.location.hash = targetHash;
+        if (SERVER_MODE) window.location.assign(targetHash);
+        else window.location.hash = targetHash;
       } catch {
         /* ignore in restricted contexts */
       }

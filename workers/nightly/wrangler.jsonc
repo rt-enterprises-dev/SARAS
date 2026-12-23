@@ -1,0 +1,10 @@
+{
+  // The nightly timer. Deploy it once, after the website itself is online.
+  "name": "saras-nightly",
+  "main": "index.ts",
+  "compatibility_date": "2026-05-01",
+  // 18:20 UTC is 00:05 in Nepal.
+  "triggers": { "crons": ["20 18 * * *"] },
+  "vars": { "SITE_ORIGIN": "https://YOUR-SITE-ADDRESS" }
+  // CRON_SECRET is added with: npx wrangler secret put CRON_SECRET --config workers/nightly/wrangler.jsonc
+}

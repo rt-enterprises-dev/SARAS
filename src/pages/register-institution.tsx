@@ -1,197 +1,250 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
-// Public Institution Registration & Application Status Portal (/register-institution).
-// Allows authorized representatives of schools, colleges, universities and preschools to
-// search existing SARAS records, claim an unclaimed listing or request a new listing,
-// submit authorization evidence, save drafts, and track / respond to Super Admin review.
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+// One place for every request to SARAS: new listings, updates, corrections, verification,
+// advertising, membership and complaints. No account is needed. Each request gets a
+// reference, lands in the admin inbox, and nothing is published automatically.
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "@/shims/next-link";
 import { PageHero } from "@/components/ui";
+import { store } from "@/db/store";
+import { api, sendRequest, sentMessage } from "@/lib/api";
 import { ALL_DISTRICTS, PROVINCES, provinceOfDistrict } from "@/lib/nepal";
-import {
-  REGISTRATION_STATUS_LABEL,
-  lookupInstitutionRegistration,
-  saveOrSubmitInstitutionRegistration,
-  searchClaimableInstitutions,
-  updateInstitutionRegistrationByApplicant,
-  validatePasswordStrength,
-  type SanitizedRegistrationView,
-} from "@/lib/admin-store";
-import { TOOL_PAGES } from "@/lib/site";
+import { TOOL_PAGES, formatDate } from "@/lib/site";
 
-type CategoryKind = "school" | "college" | "university" | "preschool";
+type Field = { name: string; label: string; type?: "text" | "url" | "email" | "tel" | "textarea" | "select" | "district"; options?: string[]; required?: boolean; hint?: string };
+type RequestType = { id: string; kind: string; label: string; intro: string; name?: string; picker?: "required" | "optional"; fields: Field[]; message: string; placeholder: string };
 
-const KIND_LABELS: Record<CategoryKind, string> = {
-  school: "School (+2 / Secondary / Primary)",
-  college: "College",
-  university: "University",
-  preschool: "Early Childhood / Preschool",
-};
+const LEVELS = ["School", "College", "University", "Early childhood"];
+const TYPES: RequestType[] = [
+  {
+    id: "new", kind: "listing_new", label: "Add a new institution", intro: "For schools, colleges, universities and early childhood centres that are not on SARAS yet.", name: "Institution name",
+    fields: [
+      { name: "level", label: "Type", type: "select", options: LEVELS, required: true },
+      { name: "ownership", label: "Ownership", type: "select", options: ["Private", "Public", "Community"] },
+      { name: "district", label: "District", type: "district", required: true },
+      { name: "city", label: "Municipality or area" },
+      { name: "address", label: "Street address" },
+      { name: "website", label: "Official website", type: "url", hint: "https://" },
+      { name: "officialEmail", label: "Official email", type: "email" },
+      { name: "officialPhone", label: "Official phone", type: "tel" },
+      { name: "courses", label: "Courses", type: "textarea", hint: "One per line" },
+      { name: "role", label: "Your role there", required: true },
+    ],
+    message: "How can we confirm these details?", placeholder: "For example: our affiliation letter, an official notice, or a page on our website.",
+  },
+  {
+    id: "update", kind: "listing_update", label: "Update a listing", intro: "For staff of an institution that is already on SARAS.", picker: "required",
+    fields: [{ name: "role", label: "Your role there", required: true }, { name: "source", label: "Official page that shows this", type: "url", hint: "https://" }],
+    message: "What should change?", placeholder: "Please write the correct details.",
+  },
+  {
+    id: "verify", kind: "verification", label: "Ask for verification", intro: "Verification is free. It depends only on official evidence, never on payment.", picker: "required",
+    fields: [{ name: "role", label: "Your role there", required: true }, { name: "source", label: "Official page", type: "url", hint: "https://" }],
+    message: "What evidence can you share?", placeholder: "For example: registration certificate, affiliation letter, official website.",
+  },
+  {
+    id: "course", kind: "course_addition", label: "Add a course", intro: "Tell us about a course that is missing from a listing.", picker: "required",
+    fields: [{ name: "courseName", label: "Course", required: true }, { name: "courseLevel", label: "Level", type: "select", options: ["+2", "Bachelor's", "Master's", "Diploma", "Short course"] }, { name: "affiliation", label: "Awarding university or board" }, { name: "duration", label: "Duration" }, { name: "fee", label: "Fee" }, { name: "source", label: "Official page", type: "url", hint: "https://" }],
+    message: "Anything else we should know?", placeholder: "For example: when the course started.",
+  },
+  {
+    id: "correction", kind: "correction_listing", label: "Report a mistake", intro: "For anyone who sees something wrong about an institution.", picker: "optional",
+    fields: [{ name: "pageUrl", label: "Page address" }, { name: "source", label: "Where the correct information is", type: "url", hint: "https://" }],
+    message: "What is wrong, and what is correct?", placeholder: "Please be as exact as you can.",
+  },
+  {
+    id: "scholarship", kind: "correction_scholarship", label: "Scholarship correction", intro: "For a wrong deadline, amount or rule in a scholarship.",
+    fields: [{ name: "scholarship", label: "Scholarship", required: true }, { name: "source", label: "Official notice", type: "url", hint: "https://" }],
+    message: "What is wrong, and what is correct?", placeholder: "Please be as exact as you can.",
+  },
+  {
+    id: "missing", kind: "missing_institution", label: "Suggest an institution", intro: "For students and parents who cannot find a school or college.", name: "Institution name",
+    fields: [{ name: "level", label: "Type", type: "select", options: LEVELS, required: true }, { name: "district", label: "District", type: "district" }, { name: "website", label: "Website", type: "url", hint: "https://" }],
+    message: "What do you know about it?", placeholder: "For example: where it is and what it teaches.",
+  },
+  {
+    id: "membership", kind: "membership", label: "Membership", intro: "Ask about membership. Membership never affects verification, search order or recommendations.", picker: "optional",
+    fields: [{ name: "plan", label: "Plan", type: "select", options: ["Standard", "Medium", "Premium", "Not sure"] }, { name: "period", label: "Period", type: "select", options: ["Weekly", "Monthly", "Yearly", "Not sure"] }],
+    message: "How can we help?", placeholder: "Tell us what you are looking for.",
+  },
+  {
+    id: "advertising", kind: "advertising", label: "Advertising", intro: "Every advertisement on SARAS is labelled and checked before it appears.", name: "Company or institution",
+    fields: [{ name: "pages", label: "Where you want to appear" }, { name: "dates", label: "Dates" }, { name: "website", label: "Website", type: "url", hint: "https://" }],
+    message: "What would you like to advertise?", placeholder: "Tell us about the product, event or intake.",
+  },
+  {
+    id: "removal", kind: "removal", label: "Remove content", intro: "For content that is yours, private, or should not be on SARAS.",
+    fields: [{ name: "pageUrl", label: "Page address", required: true }],
+    message: "What should be removed, and why?", placeholder: "Please explain your connection to it.",
+  },
+  {
+    id: "complaint", kind: "complaint", label: "Make a complaint", intro: "We read every complaint and reply by email.",
+    fields: [{ name: "pageUrl", label: "Page address" }],
+    message: "What happened?", placeholder: "Please include dates and names if they matter.",
+  },
+];
 
-const STATUS_BADGE: Record<string, string> = {
-  draft: "bg-black/[0.06] text-[#424245]",
-  submitted: "bg-[#1f3a93]/10 text-[#18307a]",
-  under_review: "bg-[#b88c3e]/16 text-[#7a5b21]",
-  more_info_required: "bg-[#b88c3e]/20 text-[#7a5b21]",
-  approved: "bg-[#1d8a4e]/12 text-[#1a7a45]",
-  rejected: "bg-[#9b1c1c]/12 text-[#9b1c1c]",
-  suspended: "bg-[#9b1c1c]/12 text-[#9b1c1c]",
-};
+const inputCls = "mt-1 w-full rounded-[10px] border border-black/[0.12] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] text-[#16181d] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white";
+const cardCls = "rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7";
+const headingCls = "font-display mt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-[#16181d]";
 
-const MAX_DOC_BYTES = 450 * 1024;
-
-async function readAuthDocument(file: File): Promise<{ ok: true; dataUrl: string; name: string } | { ok: false; error: string }> {
-  const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-  if (!allowed.includes(file.type)) {
-    return { ok: false, error: "Upload a PDF, JPG, PNG or WebP authorization document." };
-  }
-  if (file.size > MAX_DOC_BYTES) {
-    return { ok: false, error: `Document exceeds ${Math.round(MAX_DOC_BYTES / 1024)} KB. Compress it and try again.` };
-  }
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-  const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
-  const isWebp =
-    head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 &&
-    head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50;
-  const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
-  if (!isJpeg && !isPng && !isWebp && !isPdf) {
-    return { ok: false, error: "The selected file does not match a valid PDF or image signature." };
-  }
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Could not read file"));
-    reader.readAsDataURL(file);
-  });
-  return { ok: true, dataUrl, name: file.name };
+function Labelled({ id, label, required, hint, children }: { id: string; label: string; required?: boolean; hint?: string; children: ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-[13px] font-medium text-[#16181d]">
+        {label}
+        {required && <span className="text-[#9b1c1c]"> *</span>}
+        {hint && <span className="ml-1.5 font-normal text-[#6e7178]">{hint}</span>}
+      </label>
+      {children}
+    </div>
+  );
 }
 
-export default function RegisterInstitutionPage({ initialTab }: { initialTab?: string }) {
-  const [tab, setTab] = useState<"register" | "status">(initialTab === "status" ? "status" : "register");
+function Input({ field }: { field: Field }) {
+  const id = `req-${field.name}`;
+  return (
+    <div className={field.type === "textarea" ? "sm:col-span-2" : ""}>
+      <Labelled id={id} label={field.label} required={field.required} hint={field.hint}>
+        {field.type === "textarea" ? (
+          <textarea id={id} name={field.name} rows={3} maxLength={1500} required={field.required} className={inputCls} />
+        ) : field.type === "select" || field.type === "district" ? (
+          <select id={id} name={field.name} required={field.required} defaultValue="" className={inputCls}>
+            <option value="">Choose</option>
+            {field.type === "district"
+              ? PROVINCES.map((p) => (
+                  <optgroup key={p.slug} label={p.name}>
+                    {p.districts.map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </optgroup>
+                ))
+              : field.options?.map((o) => <option key={o}>{o}</option>)}
+          </select>
+        ) : (
+          <input id={id} name={field.name} type={field.type ?? "text"} maxLength={400} required={field.required} className={inputCls} />
+        )}
+      </Labelled>
+    </div>
+  );
+}
 
-  // Registration form state
-  const [kind, setKind] = useState<CategoryKind>("college");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [requestMode, setRequestMode] = useState<"claim_existing" | "new_listing">("claim_existing");
-  const [targetListingId, setTargetListingId] = useState<string>("");
-  const [institutionName, setInstitutionName] = useState("");
-  const [instituteType, setInstituteType] = useState("Private");
-  const [provinceSlug, setProvinceSlug] = useState("");
-  const [district, setDistrict] = useState("");
-  const [locality, setLocality] = useState("");
-  const [address, setAddress] = useState("");
-  const [website, setWebsite] = useState("");
-  const [officialEmail, setOfficialEmail] = useState("");
-  const [phone, setPhone] = useState("");
+function InstitutionPicker({ required, chosen, onChoose }: { required: boolean; chosen: { slug: string; name: string } | null; onChoose: (v: { slug: string; name: string } | null) => void }) {
+  const [q, setQ] = useState("");
+  const matches = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    if (term.length < 2) return [];
+    return store.institutions.filter((i) => `${i.name} ${i.district ?? ""} ${i.city ?? ""}`.toLowerCase().includes(term)).slice(0, 6);
+  }, [q]);
+  if (chosen) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#1f3a93] bg-[#1f3a93]/[0.06] px-4 py-3">
+        <span className="text-[14px] font-medium text-[#18307a]">{chosen.name}</span>
+        <button type="button" onClick={() => onChoose(null)} className="text-[13px] font-medium text-[#1f3a93] hover:underline">
+          Change
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Labelled id="req-institution" label="Institution on SARAS" required={required}>
+        <input id="req-institution" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="Type its name or district" className={inputCls} />
+      </Labelled>
+      {matches.length > 0 && (
+        <ul className="mt-2 divide-y divide-black/[0.06] rounded-[12px] border border-black/[0.08]">
+          {matches.map((i) => (
+            <li key={i.id}>
+              <button type="button" onClick={() => onChoose({ slug: i.slug, name: i.name })} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-[13.5px] hover:bg-[#fbfbfd]">
+                <span className="font-medium text-[#16181d]">{i.name}</span>
+                <span className="shrink-0 text-[12px] text-[#6e7178]">{i.district}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {q.trim().length > 2 && matches.length === 0 && <p className="mt-2 text-[13px] text-[#6e7178]">Nothing found. Choose “Add a new institution” if it is not on SARAS yet.</p>}
+    </div>
+  );
+}
 
-  const [repName, setRepName] = useState("");
-  const [repDesignation, setRepDesignation] = useState("");
-  const [repEmail, setRepEmail] = useState("");
-  const [repPhone, setRepPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [password2, setPassword2] = useState("");
-
-  const [evidenceSummary, setEvidenceSummary] = useState("");
-  const [evidenceDocName, setEvidenceDocName] = useState("");
-  const [evidenceDocDataUrl, setEvidenceDocDataUrl] = useState<string | null>(null);
-  const [consent, setConsent] = useState(false);
-
+function StatusCheck() {
+  const [state, setState] = useState<{ error?: string; found?: { reference: string; kind: string; organization: string | null; status: string; sentAt: string } }>({});
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string; refId?: string } | null>(null);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      setState({ found: await api("POST", "/api/public/requests/status", { reference: fd.get("reference"), email: fd.get("email") }) });
+    } catch (error) {
+      setState({ error: error instanceof Error ? error.message : "Please try again." });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <form onSubmit={submit} className={cardCls}>
+        <p className="eyebrow">Request status</p>
+        <h2 className={headingCls}>Follow your request</h2>
+        <div className="mt-4 space-y-3">
+          <Labelled id="st-ref" label="Reference" required hint="For example REQ-7KX2MB9A">
+            <input id="st-ref" name="reference" required maxLength={20} className={inputCls} />
+          </Labelled>
+          <Labelled id="st-email" label="Email address you used" required>
+            <input id="st-email" name="email" type="email" required className={inputCls} />
+          </Labelled>
+        </div>
+        <button type="submit" disabled={busy} className="btn btn-primary mt-5 disabled:opacity-60">
+          {busy ? "Checking…" : "Check status"}
+        </button>
+        {state.error && <p role="alert" className="mt-4 text-[13.5px] font-medium text-[#9b1c1c]">{state.error}</p>}
+      </form>
+      {state.found && (
+        <div role="status" className={cardCls}>
+          <p className="text-[12.5px] text-[#6e7178]">
+            {state.found.reference} · {state.found.kind} · sent {formatDate(state.found.sentAt)}
+          </p>
+          {state.found.organization && <p className="mt-1 text-[14px] text-[#424245]">{state.found.organization}</p>}
+          <p className="font-display mt-2 text-[1.1rem] font-semibold text-[#16181d]">{state.found.status}</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
-  // Status check state
-  const [checkEmail, setCheckEmail] = useState("");
-  const [checkPassword, setCheckPassword] = useState("");
-  const [applications, setApplications] = useState<SanitizedRegistrationView[] | null>(null);
-  const [statusMsg, setStatusMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-
-  const matches = useMemo(() => searchClaimableInstitutions(kind, searchQuery), [kind, searchQuery]);
-  const selectedMatch = useMemo(() => matches.find((m) => m.id === targetListingId) ?? null, [matches, targetListingId]);
-  const districts = provinceSlug ? PROVINCES.find((p) => p.slug === provinceSlug)?.districts ?? ALL_DISTRICTS : ALL_DISTRICTS;
-
+export default function RequestPage({ initialType, initialTab }: { initialType?: string; initialTab?: string }) {
+  const [tab, setTab] = useState<"send" | "status">(initialTab === "status" ? "status" : "send");
+  const [typeId, setTypeId] = useState(TYPES.some((t) => t.id === initialType) ? (initialType as string) : "new");
+  const [chosen, setChosen] = useState<{ slug: string; name: string } | null>(null);
+  const [state, setState] = useState<{ busy?: boolean; error?: string; done?: string }>({});
+  const type = TYPES.find((t) => t.id === typeId) as RequestType;
   const meta = TOOL_PAGES["register-institution"];
 
-  const onDocChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const res = await readAuthDocument(file);
-      if (!res.ok) {
-        setFeedback({ kind: "error", text: res.error });
-        e.target.value = "";
-        return;
-      }
-      setEvidenceDocName(res.name);
-      setEvidenceDocDataUrl(res.dataUrl);
-      setFeedback(null);
-    } catch {
-      setFeedback({ kind: "error", text: "Could not read the authorization document." });
-    }
-  };
-
-  const handleSaveOrSubmit = async (submitNow: boolean) => {
-    setFeedback(null);
-    if (password !== password2) {
-      setFeedback({ kind: "error", text: "Passwords do not match." });
-      return;
-    }
-    setBusy(true);
-    const provinceName = provinceOfDistrict(district)?.name ?? PROVINCES.find((p) => p.slug === provinceSlug)?.name ?? "";
-    const res = await saveOrSubmitInstitutionRegistration({
-      kind,
-      requestMode,
-      targetListingId: requestMode === "claim_existing" ? targetListingId : null,
-      institutionName: requestMode === "claim_existing" ? (selectedMatch?.name ?? institutionName) : institutionName,
-      instituteType,
-      province: provinceName,
-      district: requestMode === "claim_existing" ? (selectedMatch?.district ?? district) : district,
-      locality,
-      address,
-      website,
-      officialEmail,
-      phone,
-      repName,
-      repDesignation,
-      repEmail,
-      repPhone,
-      password,
-      evidenceSummary,
-      evidenceDocName,
-      evidenceDocDataUrl,
-      consent,
-      submitNow,
-    });
-    setBusy(false);
-    if (!res.ok) {
-      setFeedback({ kind: "error", text: res.error ?? "Could not process your registration." });
-      return;
-    }
-    setFeedback({
-      kind: "success",
-      refId: res.id,
-      text: submitNow
-        ? `Application ${res.id} submitted for Super Admin review. Nothing is published or verified automatically.`
-        : `Draft ${res.id} saved. Return anytime under Check Application Status to finish and submit.`,
-    });
-    setCheckEmail(repEmail);
-    setCheckPassword(password);
-  };
-
-  const handleLookup = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setStatusMsg(null);
-    const res = await lookupInstitutionRegistration(checkEmail, checkPassword);
-    if (!res.ok || !res.items) {
-      setApplications(null);
-      setStatusMsg({ kind: "error", text: res.error ?? "Could not find your application." });
-      return;
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const value = (k: string) => String(fd.get(k) ?? "").trim();
+    if (type.picker === "required" && !chosen) return setState({ error: "Choose the institution first." });
+    const details: Record<string, string> = {};
+    for (const f of type.fields) if (value(f.name)) details[f.name] = value(f.name);
+    if (details.district && ALL_DISTRICTS.includes(details.district)) details.province = (provinceOfDistrict(details.district)?.name ?? "").replace(/ Province$/, "");
+    setState({ busy: true });
+    try {
+      const reference = await sendRequest({
+        kind: type.kind, name: value("name"), email: value("email"), phone: value("phone"), message: value("message"), subject: `${type.label}${chosen || value("organizationName") ? `: ${chosen?.name ?? value("organizationName")}` : ""}`,
+        organizationName: chosen?.name ?? value("organizationName"), institutionSlug: chosen?.slug, details, consent: fd.get("consent") === "on", website_hp: value("website_hp"),
+      });
+      setState({ done: reference });
+      form.reset();
+      setChosen(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      setState({ error: error instanceof Error ? error.message : "Please try again." });
     }
-    setApplications(res.items);
   };
 
-  const inputCls =
-    "mt-1 w-full rounded-[10px] border border-black/[0.12] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] text-[#16181d] outline-none transition-colors focus:border-[#1f3a93] focus:bg-white";
+  const tabCls = (on: boolean) => `rounded-[9px] px-4 py-2 text-[13.5px] font-medium transition-colors ${on ? "bg-white text-[#16181d] shadow-[0_1px_3px_rgba(0,0,0,0.1)]" : "text-[#424245] hover:text-[#16181d]"}`;
 
   return (
     <>
@@ -202,586 +255,122 @@ export default function RegisterInstitutionPage({ initialTab }: { initialTab?: s
         description={meta.intro}
         variant="tint"
         aside={
-          <div className="flex flex-wrap gap-2">
-            <Link href="/institution" className="btn btn-secondary">
-              Institution sign in
-            </Link>
-            <Link href="/membership" className="btn btn-outline">
-              For institutions
-            </Link>
-          </div>
+          <Link href="/membership" className="btn btn-outline">
+            For institutions
+          </Link>
         }
       />
-
       <div className="container py-10 md:py-14">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex rounded-[12px] bg-[#f5f4f0] p-1" role="tablist" aria-label="Institution registration options">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "register"}
-              onClick={() => setTab("register")}
-              className={`rounded-[9px] px-4 py-2 text-[13.5px] font-medium transition-colors ${
-                tab === "register" ? "bg-white text-[#16181d] shadow-[0_1px_3px_rgba(0,0,0,0.1)]" : "text-[#424245] hover:text-[#16181d]"
-              }`}
-            >
-              Register or claim an institution
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "status"}
-              onClick={() => setTab("status")}
-              className={`rounded-[9px] px-4 py-2 text-[13.5px] font-medium transition-colors ${
-                tab === "status" ? "bg-white text-[#16181d] shadow-[0_1px_3px_rgba(0,0,0,0.1)]" : "text-[#424245] hover:text-[#16181d]"
-              }`}
-            >
-              Check application status
-            </button>
-          </div>
-          <p className="text-[12.5px] text-[#6e7178]">
-            Already approved or have an invitation code?{" "}
-            <Link href="/institution" className="font-medium text-[#1f3a93] hover:underline">
-              Sign in to the Institution Dashboard ›
-            </Link>
-          </p>
+        <div className="mb-8 inline-flex flex-wrap rounded-[12px] bg-[#f5f4f0] p-1" role="group" aria-label="Request options">
+          <button type="button" aria-pressed={tab === "send"} onClick={() => setTab("send")} className={tabCls(tab === "send")}>
+            Send a request
+          </button>
+          <button type="button" aria-pressed={tab === "status"} onClick={() => setTab("status")} className={tabCls(tab === "status")}>
+            Check a request
+          </button>
         </div>
 
-        {tab === "register" ? (
+        {tab === "status" ? (
+          <StatusCheck />
+        ) : state.done ? (
+          <div role="status" className={`${cardCls} mx-auto max-w-xl text-center`}>
+            <p className="eyebrow">Request sent</p>
+            <h2 className={headingCls}>{state.done}</h2>
+            <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-[#424245]">{sentMessage(state.done)} Please keep this reference to follow your request.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={() => setState({})} className="btn btn-primary">Send another</button>
+              <button type="button" onClick={() => { setState({}); setTab("status"); }} className="btn btn-secondary">Check a request</button>
+            </div>
+          </div>
+        ) : (
           <div className="grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
-            <form
-              className="space-y-6"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleSaveOrSubmit(true);
-              }}
-              noValidate
-            >
-              {feedback && (
-                <div
-                  role={feedback.kind === "error" ? "alert" : "status"}
-                  className={`rounded-[14px] border px-4 py-3.5 text-[13.5px] leading-relaxed ${
-                    feedback.kind === "error"
-                      ? "border-[#9b1c1c]/20 bg-[#9b1c1c]/[0.06] text-[#9b1c1c]"
-                      : "border-[#1d8a4e]/25 bg-[#1d8a4e]/[0.08] text-[#1a7a45]"
-                  }`}
-                >
-                  <p className="font-medium">{feedback.text}</p>
-                  {feedback.refId && (
-                    <button
-                      type="button"
-                      onClick={() => setTab("status")}
-                      className="mt-2 inline-block text-[13px] font-semibold underline"
-                    >
-                      Open application status tracker ({feedback.refId}) →
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Step 1 & 2: Category & Directory Search */}
-              <section className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7">
-                <p className="eyebrow">Step 1 · Institution category &amp; directory check</p>
-                <h2 className="font-display mt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                  Search your existing SARAS listing first
-                </h2>
-                <p className="mt-1 text-[13.5px] text-[#6e7178]">
-                  Schools, colleges and universities remain strictly separate across SARAS. Choose your category, then check if your institution is already listed.
-                </p>
-
+            <form key={typeId} onSubmit={submit} className="space-y-6">
+              <section className={cardCls}>
+                <p className="eyebrow">Step 1</p>
+                <h2 className={headingCls}>What would you like to do?</h2>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {(Object.keys(KIND_LABELS) as CategoryKind[]).map((k) => (
+                  {TYPES.map((t) => (
                     <button
-                      key={k}
+                      key={t.id}
                       type="button"
+                      aria-pressed={t.id === typeId}
                       onClick={() => {
-                        setKind(k);
-                        setTargetListingId("");
+                        setTypeId(t.id);
+                        setState({});
                       }}
-                      aria-pressed={kind === k}
-                      className={`rounded-[12px] border px-4 py-3 text-left text-[13.5px] font-medium transition-colors ${
-                        kind === k
-                          ? "border-[#1f3a93] bg-[#1f3a93]/[0.06] text-[#18307a]"
-                          : "border-black/[0.09] bg-[#fbfbfd] text-[#424245] hover:border-black/[0.18]"
-                      }`}
+                      className={`rounded-[12px] border px-4 py-3 text-left text-[13.5px] font-medium transition-colors ${t.id === typeId ? "border-[#1f3a93] bg-[#1f3a93]/[0.06] text-[#18307a]" : "border-black/[0.09] bg-[#fbfbfd] text-[#424245] hover:border-black/[0.18]"}`}
                     >
-                      {KIND_LABELS[k]}
+                      {t.label}
                     </button>
                   ))}
                 </div>
-
-                <div className="mt-5">
-                  <label htmlFor="reg-search" className="text-[13px] font-medium text-[#16181d]">
-                    Search existing {kind} records on SARAS
-                  </label>
-                  <input
-                    id="reg-search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={`Type ${kind} name or district…`}
-                    className={inputCls}
-                  />
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRequestMode("claim_existing")}
-                    aria-pressed={requestMode === "claim_existing"}
-                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                      requestMode === "claim_existing" ? "bg-[#16181d] text-white" : "bg-[#f5f4f0] text-[#424245]"
-                    }`}
-                  >
-                    Claim an existing SARAS listing
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRequestMode("new_listing");
-                      setTargetListingId("");
-                    }}
-                    aria-pressed={requestMode === "new_listing"}
-                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                      requestMode === "new_listing" ? "bg-[#16181d] text-white" : "bg-[#f5f4f0] text-[#424245]"
-                    }`}
-                  >
-                    Request a new listing (not listed yet)
-                  </button>
-                </div>
-
-                {requestMode === "claim_existing" && (
-                  <div className="mt-4 max-h-64 overflow-y-auto rounded-[14px] border border-black/[0.08] bg-[#fbfbfa] divide-y divide-black/[0.06]">
-                    {matches.length === 0 ? (
-                      <p className="p-4 text-[13px] text-[#6e7178]">
-                        No matching {kind} found. Switch to &ldquo;Request a new listing&rdquo; above if your institution is not in the directory yet.
-                      </p>
-                    ) : (
-                      matches.map((m) => {
-                        const unavailable = m.hasActiveOwner || m.hasPendingClaim;
-                        const active = targetListingId === m.id;
-                        return (
-                          <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13.5px]">
-                            <div className="min-w-0">
-                              <p className="font-medium text-[#16181d]">{m.name}</p>
-                              <p className="text-[12px] text-[#6e7178]">
-                                {[m.locality, m.district, m.instituteType].filter(Boolean).join(" · ") || "Location pending"}
-                              </p>
-                            </div>
-                            {unavailable ? (
-                              <span className="rounded-full bg-black/[0.06] px-2.5 py-1 text-[11.5px] font-medium text-[#6e7178]">
-                                {m.hasActiveOwner ? "Already claimed" : "Claim under review"}
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTargetListingId(m.id);
-                                  setInstitutionName(m.name);
-                                  if (m.district) setDistrict(m.district);
-                                }}
-                                className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
-                                  active ? "bg-[#1f3a93] text-white" : "bg-white text-[#1f3a93] ring-1 ring-[#1f3a93]/30 hover:bg-[#1f3a93]/[0.06]"
-                                }`}
-                              >
-                                {active ? "Selected" : "Select listing"}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
+                <p className="mt-4 text-[13.5px] text-[#6e7178]">{type.intro}</p>
               </section>
 
-              {/* Step 2: Institution Information */}
-              <section className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7">
-                <p className="eyebrow">Step 2 · Institution details</p>
-                <h2 className="font-display mt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                  Official institution contact &amp; location
-                </h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <label htmlFor="reg-inst-name" className="text-[13px] font-medium text-[#16181d]">
-                      Institution name *
-                    </label>
-                    <input
-                      id="reg-inst-name"
-                      required
-                      readOnly={requestMode === "claim_existing" && Boolean(selectedMatch)}
-                      value={requestMode === "claim_existing" && selectedMatch ? selectedMatch.name : institutionName}
-                      onChange={(e) => setInstitutionName(e.target.value)}
-                      placeholder="Official registered name of the institution"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-ownership" className="text-[13px] font-medium text-[#16181d]">Ownership</label>
-                    <select id="reg-ownership" value={instituteType} onChange={(e) => setInstituteType(e.target.value)} className={inputCls}>
-                      <option value="Private">Private</option>
-                      <option value="Public">Public</option>
-                      <option value="Community">Community</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="reg-province" className="text-[13px] font-medium text-[#16181d]">Province</label>
-                    <select
-                      id="reg-province"
-                      value={provinceSlug}
-                      onChange={(e) => {
-                        setProvinceSlug(e.target.value);
-                        setDistrict("");
-                      }}
-                      className={inputCls}
-                    >
-                      <option value="">Select province</option>
-                      {PROVINCES.map((p) => (
-                        <option key={p.slug} value={p.slug}>{p.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="reg-district" className="text-[13px] font-medium text-[#16181d]">District *</label>
-                    <select id="reg-district" value={district} onChange={(e) => setDistrict(e.target.value)} className={inputCls}>
-                      <option value="">Select district</option>
-                      {districts.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="reg-locality" className="text-[13px] font-medium text-[#16181d]">City / municipality</label>
-                    <input id="reg-locality" value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="e.g. Lalitpur Metropolitan City" className={inputCls} />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="reg-address" className="text-[13px] font-medium text-[#16181d]">Street address</label>
-                    <input id="reg-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Street / ward / campus location" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-website" className="text-[13px] font-medium text-[#16181d]">Official website</label>
-                    <input id="reg-website" type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.edu.np" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-official-email" className="text-[13px] font-medium text-[#16181d]">Official institution email *</label>
-                    <input id="reg-official-email" type="email" value={officialEmail} onChange={(e) => setOfficialEmail(e.target.value)} placeholder="info@example.edu.np" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-phone" className="text-[13px] font-medium text-[#16181d]">Institution phone</label>
-                    <input id="reg-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01-5521234" className={inputCls} />
-                  </div>
-                </div>
-              </section>
-
-              {/* Step 3: Authorized Representative & Credentials */}
-              <section className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7">
-                <p className="eyebrow">Step 3 · Authorized representative &amp; credentials</p>
-                <h2 className="font-display mt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                  Who will manage this institution account?
-                </h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="reg-rep-name" className="text-[13px] font-medium text-[#16181d]">Representative full name *</label>
-                    <input id="reg-rep-name" required value={repName} onChange={(e) => setRepName(e.target.value)} placeholder="Full name" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-rep-role" className="text-[13px] font-medium text-[#16181d]">Official designation *</label>
-                    <input id="reg-rep-role" required value={repDesignation} onChange={(e) => setRepDesignation(e.target.value)} placeholder="e.g. Principal, Campus Chief, Admissions Director" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-rep-email" className="text-[13px] font-medium text-[#16181d]">Representative login email *</label>
-                    <input id="reg-rep-email" type="email" required value={repEmail} onChange={(e) => setRepEmail(e.target.value)} placeholder="principal@example.edu.np" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-rep-phone" className="text-[13px] font-medium text-[#16181d]">Direct phone number</label>
-                    <input id="reg-rep-phone" type="tel" value={repPhone} onChange={(e) => setRepPhone(e.target.value)} placeholder="9801234567" className={inputCls} />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-pw" className="text-[13px] font-medium text-[#16181d]">Create password * (12+ chars)</label>
-                    <input id="reg-pw" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Upper, lower & number" className={inputCls} />
-                    {password && validatePasswordStrength(password) && (
-                      <p className="mt-1 text-[12px] text-[#9b1c1c]">{validatePasswordStrength(password)}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label htmlFor="reg-pw2" className="text-[13px] font-medium text-[#16181d]">Repeat password *</label>
-                    <input id="reg-pw2" type="password" required autoComplete="new-password" value={password2} onChange={(e) => setPassword2(e.target.value)} placeholder="Repeat password" className={inputCls} />
-                  </div>
-                </div>
-              </section>
-
-              {/* Step 4: Authorization Evidence & Consent */}
-              <section className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7">
-                <p className="eyebrow">Step 4 · Authorization evidence &amp; terms</p>
-                <h2 className="font-display mt-1 text-[1.25rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                  Confirm your authority to represent this institution
-                </h2>
+              <section className={cardCls}>
+                <p className="eyebrow">Step 2</p>
+                <h2 className={headingCls}>Details</h2>
                 <div className="mt-4 space-y-4">
-                  <div>
-                    <label htmlFor="reg-evidence" className="text-[13px] font-medium text-[#16181d]">
-                      Authorization summary / registration reference *
-                    </label>
-                    <textarea
-                      id="reg-evidence"
-                      rows={3}
-                      value={evidenceSummary}
-                      onChange={(e) => setEvidenceSummary(e.target.value)}
-                      placeholder="State your official role, MoEST/university affiliation reference, or institutional domain verification note…"
-                      className={inputCls}
-                    />
+                  {type.picker && <InstitutionPicker required={type.picker === "required"} chosen={chosen} onChoose={setChosen} />}
+                  {type.name && (
+                    <Labelled id="req-org" label={type.name} required>
+                      <input id="req-org" name="organizationName" required maxLength={160} className={inputCls} />
+                    </Labelled>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {type.fields.map((f) => (
+                      <Input key={f.name} field={f} />
+                    ))}
                   </div>
-                  <div>
-                    <label htmlFor="reg-doc" className="text-[13px] font-medium text-[#16181d]">
-                      Supporting authorization document (optional · PDF, JPG, PNG or WebP up to 450 KB)
-                    </label>
-                    <input
-                      id="reg-doc"
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={(e) => void onDocChange(e)}
-                      className="mt-1.5 block w-full text-[13px] text-[#424245] file:mr-3 file:rounded-full file:border-0 file:bg-[#f5f4f0] file:px-3.5 file:py-1.5 file:text-[12.5px] file:font-medium"
-                    />
-                    {evidenceDocName && (
-                      <p className="mt-1.5 text-[12px] text-[#1a7a45]">
-                        Attached privately for Super Admin review: <strong>{evidenceDocName}</strong>
-                      </p>
-                    )}
-                  </div>
-
-                  <label className="flex items-start gap-2.5 pt-2 text-[13px] leading-relaxed text-[#424245]">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-[#1f3a93]"
-                    />
-                    <span>
-                      I confirm that I am authorized by this institution to submit this request, and I accept the{" "}
-                      <Link href="/terms-and-conditions" className="font-medium text-[#1f3a93] hover:underline">
-                        Terms and Conditions
-                      </Link>
-                      ,{" "}
-                      <Link href="/listing-and-verification-policy" className="font-medium text-[#1f3a93] hover:underline">
-                        Listing and Verification Policy
-                      </Link>{" "}
-                      and{" "}
-                      <Link href="/privacy-policy" className="font-medium text-[#1f3a93] hover:underline">
-                        Privacy Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
+                  <Labelled id="req-message" label={type.message} required>
+                    <textarea id="req-message" name="message" required rows={4} maxLength={4000} placeholder={type.placeholder} className={inputCls} />
+                  </Labelled>
                 </div>
+              </section>
 
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <button type="submit" disabled={busy} className="btn btn-primary disabled:opacity-60">
-                    {busy ? "Submitting…" : "Submit application for review"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleSaveOrSubmit(false)}
-                    className="btn btn-secondary disabled:opacity-60"
-                  >
-                    Save as draft
-                  </button>
+              <section className={cardCls}>
+                <p className="eyebrow">Step 3</p>
+                <h2 className={headingCls}>How can we reply?</h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Labelled id="req-name" label="Your name" required>
+                    <input id="req-name" name="name" required maxLength={120} autoComplete="name" className={inputCls} />
+                  </Labelled>
+                  <Labelled id="req-email" label="Email address" required>
+                    <input id="req-email" name="email" type="email" required maxLength={160} autoComplete="email" className={inputCls} />
+                  </Labelled>
+                  <Labelled id="req-phone" label="Phone" hint="Optional">
+                    <input id="req-phone" name="phone" type="tel" maxLength={40} autoComplete="tel" className={inputCls} />
+                  </Labelled>
                 </div>
+                <input name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+                <label className="mt-4 flex items-start gap-2.5 text-[13px] leading-relaxed text-[#6e7178]">
+                  <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-[#1f3a93]" />
+                  <span>
+                    I agree to the <Link href="/privacy-policy" className="font-medium text-[#1f3a93] hover:underline">Privacy Policy</Link>. Please do not send citizenship numbers, passport copies or passwords.
+                  </span>
+                </label>
+                {state.error && <p role="alert" className="mt-4 text-[13.5px] font-medium text-[#9b1c1c]">{state.error}</p>}
+                <button type="submit" disabled={state.busy} className="btn btn-primary mt-5 disabled:opacity-60">
+                  {state.busy ? "Sending…" : "Send request"}
+                </button>
               </section>
             </form>
 
-            {/* Right sidebar: workflow transparency */}
-            <aside className="space-y-5">
-              <div className="rounded-[20px] border border-black/[0.08] bg-[#fbfbfa] p-6">
-                <p className="eyebrow">Review workflow</p>
-                <h3 className="font-display mt-1 text-[1.15rem] font-semibold text-[#16181d]">How approval works</h3>
-                <ol className="mt-4 space-y-3 text-[13px] leading-relaxed text-[#424245]">
-                  <li>
-                    <strong className="text-[#16181d]">1. Draft or Submitted:</strong> Save a draft or submit your application with representative credentials and authorization details.
-                  </li>
-                  <li>
-                    <strong className="text-[#16181d]">2. Super Admin Review:</strong> SARAS checks duplicate claims, institutional affiliation and representative authority.
-                  </li>
-                  <li>
-                    <strong className="text-[#16181d]">3. More Information (if needed):</strong> If a document is unclear, you can respond directly under <em>Check application status</em>.
-                  </li>
-                  <li>
-                    <strong className="text-[#16181d]">4. Approved Account:</strong> Sign in at <Link href="/institution" className="font-medium text-[#1f3a93] hover:underline">/institution</Link> to manage your profile, courses and gallery.
-                  </li>
+            <aside>
+              <div className={`${cardCls} lg:sticky lg:top-20`}>
+                <p className="eyebrow">What happens next</p>
+                <ol className="mt-3 list-decimal space-y-3 pl-5 text-[13.5px] leading-relaxed text-[#424245]">
+                  <li>You get a reference number straight away.</li>
+                  <li>SARAS checks your request against an official source.</li>
+                  <li>We write to you by email if something is missing.</li>
+                  <li>Changes appear on the website only after they are checked.</li>
                 </ol>
-                <p className="mt-4 rounded-[12px] bg-white p-3.5 text-[12px] leading-relaxed text-[#6e7178] border border-black/[0.06]">
-                  <strong>Editorial independence:</strong> Account approval grants profile management access only. Institutional verification badges and 7-criterion scores are awarded solely after separate evidence verification by SARAS.
-                </p>
+                <p className="mt-4 border-t border-black/[0.07] pt-4 text-[12.5px] leading-relaxed text-[#6e7178]">Basic listings and verification are free. Paying for a membership or an advertisement never changes them.</p>
               </div>
             </aside>
-          </div>
-        ) : (
-          <div className="mx-auto max-w-3xl space-y-6">
-            <section className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7">
-              <h2 className="font-display text-[1.3rem] font-semibold tracking-[-0.02em] text-[#16181d]">
-                Check your registration status
-              </h2>
-              <p className="mt-1 text-[13.5px] text-[#6e7178]">
-                Enter the representative email and password you created when saving or submitting your application.
-              </p>
-              {statusMsg && (
-                <p
-                  role={statusMsg.kind === "error" ? "alert" : "status"}
-                  className={`mt-4 rounded-[12px] px-4 py-3 text-[13.5px] ${
-                    statusMsg.kind === "error" ? "bg-[#9b1c1c]/10 text-[#9b1c1c]" : "bg-[#1d8a4e]/10 text-[#1a7a45]"
-                  }`}
-                >
-                  {statusMsg.text}
-                </p>
-              )}
-              <form onSubmit={(e) => void handleLookup(e)} className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="chk-email" className="text-[13px] font-medium text-[#16181d]">Representative email</label>
-                  <input id="chk-email" type="email" required value={checkEmail} onChange={(e) => setCheckEmail(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label htmlFor="chk-pw" className="text-[13px] font-medium text-[#16181d]">Password</label>
-                  <input id="chk-pw" type="password" required value={checkPassword} onChange={(e) => setCheckPassword(e.target.value)} className={inputCls} />
-                </div>
-                <div className="sm:col-span-2">
-                  <button type="submit" className="btn btn-primary">View application status</button>
-                </div>
-              </form>
-            </section>
-
-            {applications && applications.map((app) => (
-              <ApplicantRequestCard
-                key={app.id}
-                app={app}
-                email={checkEmail}
-                password={checkPassword}
-                onUpdated={(updated) => {
-                  setApplications((prev) => (prev ? prev.map((x) => (x.id === updated.id ? updated : x)) : [updated]));
-                  setStatusMsg({ kind: "success", text: `Application ${updated.id} updated (${REGISTRATION_STATUS_LABEL[updated.status]}).` });
-                }}
-              />
-            ))}
           </div>
         )}
       </div>
     </>
-  );
-}
-
-function ApplicantRequestCard({
-  app,
-  email,
-  password,
-  onUpdated,
-}: {
-  app: SanitizedRegistrationView;
-  email: string;
-  password: string;
-  onUpdated: (item: SanitizedRegistrationView) => void;
-}) {
-  const canEdit = app.status === "draft" || app.status === "more_info_required";
-  const [officialEmail, setOfficialEmail] = useState(app.officialEmail);
-  const [website, setWebsite] = useState(app.website);
-  const [phone, setPhone] = useState(app.phone);
-  const [evidenceSummary, setEvidenceSummary] = useState(app.evidenceSummary);
-  const [error, setError] = useState("");
-
-  const submitUpdate = async (submitNow: boolean) => {
-    setError("");
-    const res = await updateInstitutionRegistrationByApplicant(
-      app.id,
-      email,
-      password,
-      { officialEmail, website, phone, evidenceSummary },
-      submitNow,
-    );
-    if (!res.ok || !res.item) {
-      setError(res.error ?? "Could not update application.");
-      return;
-    }
-    onUpdated(res.item);
-  };
-
-  const inputCls =
-    "mt-1 w-full rounded-[10px] border border-black/[0.12] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] text-[#16181d] outline-none focus:border-[#1f3a93] focus:bg-white";
-
-  return (
-    <article className="rounded-[20px] border border-black/[0.08] bg-white p-6 md:p-7 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[12px] font-mono text-[#6e7178]">{app.id}</p>
-          <h3 className="font-display mt-0.5 text-[1.25rem] font-semibold text-[#16181d]">{app.institutionName}</h3>
-          <p className="text-[13px] text-[#6e7178]">
-            {KIND_LABELS[app.kind]} · {app.requestMode === "claim_existing" ? "Existing listing claim" : "New listing request"}
-          </p>
-        </div>
-        <span className={`rounded-full px-3 py-1 text-[12px] font-semibold ${STATUS_BADGE[app.status] ?? "bg-black/[0.06]"}`}>
-          {REGISTRATION_STATUS_LABEL[app.status]}
-        </span>
-      </div>
-
-      {app.adminNote && (
-        <div className="rounded-[12px] border border-[#b88c3e]/30 bg-[#fdf8ee] p-4 text-[13.5px] text-[#5c4519]">
-          <p className="font-semibold">Administrator note</p>
-          <p className="mt-1 whitespace-pre-wrap">{app.adminNote}</p>
-        </div>
-      )}
-
-      {app.status === "approved" && (
-        <div className="rounded-[12px] border border-[#1d8a4e]/25 bg-[#1d8a4e]/[0.08] p-4 text-[13.5px] text-[#1a7a45] flex flex-wrap items-center justify-between gap-3">
-          <span>Your institution account is approved and active. Sign in with the email and password you created.</span>
-          <Link href="/institution" className="btn btn-primary">Open Institution Dashboard →</Link>
-        </div>
-      )}
-
-      {canEdit && (
-        <div className="space-y-3 border-t border-black/[0.07] pt-4">
-          <p className="text-[13px] font-medium text-[#16181d]">
-            {app.status === "more_info_required"
-              ? "Provide the additional details requested above and resubmit:"
-              : "Complete your saved draft and submit when ready:"}
-          </p>
-          {error && <p role="alert" className="text-[13px] text-[#9b1c1c]">{error}</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="text-[12.5px] font-medium text-[#16181d]">Official institution email *</label>
-              <input type="email" value={officialEmail} onChange={(e) => setOfficialEmail(e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <label className="text-[12.5px] font-medium text-[#16181d]">Official website</label>
-              <input value={website} onChange={(e) => setWebsite(e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <label className="text-[12.5px] font-medium text-[#16181d]">Phone</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
-            </div>
-          </div>
-          <div>
-            <label className="text-[12.5px] font-medium text-[#16181d]">Authorization summary / response *</label>
-            <textarea rows={3} value={evidenceSummary} onChange={(e) => setEvidenceSummary(e.target.value)} className={inputCls} />
-          </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button type="button" onClick={() => void submitUpdate(true)} className="btn btn-primary">
-              {app.status === "more_info_required" ? "Resubmit for review" : "Submit application"}
-            </button>
-            <button type="button" onClick={() => void submitUpdate(false)} className="btn btn-secondary">
-              Save draft
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="border-t border-black/[0.07] pt-4">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6e7178]">Application history</p>
-        <ul className="mt-2 space-y-1.5 text-[12.5px] text-[#424245]">
-          {app.history.map((h, idx) => (
-            <li key={idx} className="flex flex-wrap justify-between gap-2">
-              <span>
-                <strong>{REGISTRATION_STATUS_LABEL[h.status]}</strong> · {h.note}
-              </span>
-              <span className="text-[#86868b]">{new Date(h.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </article>
   );
 }

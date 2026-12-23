@@ -2,8 +2,11 @@
 /* eslint-disable @next/next/no-img-element */
 // Personal saved colleges & admission application tracker (My Shortlist).
 import Link from "@/shims/next-link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { InstitutionLogo } from "@/components/institution-logo";
+import { store } from "@/db/store";
+import { instHref } from "@/lib/site";
+import { pageHref, useRouter, useSearchParams } from "@/shims/next-navigation";
 import { APPLICATION_STATUSES, useStudent, type ApplicationStatus } from "@/components/student-context";
 
 const DOCS = [
@@ -17,8 +20,73 @@ const DOCS = [
 
 const DOCS_KEY = "saras:docs:v1";
 
+/** Someone opened a shared link. Nothing is saved until they choose to. */
+function SharedList({ slugs }: { slugs: string[] }) {
+  const { isSaved, toggleSave } = useStudent();
+  const router = useRouter();
+  const found = useMemo(() => store.institutions.filter((i) => slugs.includes(i.slug)), [slugs]);
+  if (!found.length) return null;
+  return (
+    <section className="mb-6 rounded-[18px] border border-[#1f3a93]/25 bg-[#f3f6fd] p-5" aria-label="Shared shortlist">
+      <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#16181d]">A shortlist was shared with you</h2>
+      <ul className="mt-2 space-y-1 text-[14px]">
+        {found.map((i) => (
+          <li key={i.id}>
+            <Link href={`${instHref(i.levels)}/${i.slug}`} className="text-[#1f3a93] hover:underline">{i.name}</Link>
+            {i.district ? <span className="text-[#6e7178]"> · {i.district}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-primary !min-h-[36px] !px-4 !text-[13px]"
+          onClick={() => {
+            for (const i of found) if (!isSaved(i.slug)) toggleSave({ slug: i.slug, name: i.name, href: `${instHref(i.levels)}/${i.slug}`, logo: i.logo, image: i.featuredImg, district: i.district, instituteType: i.instituteType });
+            router.replace("/shortlist");
+          }}
+        >
+          Save to my shortlist
+        </button>
+        <button type="button" className="btn btn-secondary !min-h-[36px] !px-4 !text-[13px]" onClick={() => router.replace("/shortlist")}>
+          Not now
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const csvCell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+
 export function ShortlistClient() {
   const { ready, saved, updateSaved, removeSaved, toggleCompare, isCompared } = useStudent();
+  const shared = useSearchParams().get("share");
+  const sharedSlugs = useMemo(() => (shared ?? "").split(",").filter((s) => /^[a-z0-9-]{1,120}$/.test(s)).slice(0, 30), [shared]);
+  const [copied, setCopied] = useState(false);
+  const colleges = saved.filter((s) => !s.slug.startsWith("course:"));
+
+  const share = async () => {
+    const link = new URL(pageHref(`/shortlist?share=${colleges.map((s) => s.slug).join(",")}`), window.location.href).toString();
+    try {
+      if (navigator.share) await navigator.share({ title: "My SARAS shortlist", url: link });
+      else {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      /* the visitor closed the share window */
+    }
+  };
+  const download = () => {
+    const rows = [["Name", "Location", "Type", "Status", "Notes"], ...saved.map((s) => [s.name, s.district ?? "", s.instituteType ?? "", s.status, s.note])];
+    const url = URL.createObjectURL(new Blob([`\uFEFF${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}`], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "saras-shortlist.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const [checkedDocs, setCheckedDocs] = useState<string[]>([]);
 
   useEffect(() => {
@@ -52,6 +120,7 @@ export function ShortlistClient() {
   return (
     <div className="grid gap-10 lg:grid-cols-[1.35fr_0.65fr]">
       <div>
+        {sharedSlugs.length > 0 && <SharedList slugs={sharedSlugs} />}
         {saved.length === 0 ? (
           <div className="rounded-[20px] border border-black/[0.08] bg-white px-6 py-16 text-center">
             <h2 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
@@ -77,14 +146,27 @@ export function ShortlistClient() {
                 <strong className="font-semibold text-[#1d1d1f]">{saved.length}</strong> saved ·{" "}
                 <strong className="font-semibold text-[#1d1d1f]">{appliedCount}</strong> applied
               </p>
-              {saved.length >= 2 && (
-                <Link
-                  href={`/compare?slugs=${saved.slice(0, 3).map((s) => encodeURIComponent(s.slug)).join(",")}`}
-                  className="btn btn-primary !min-h-[36px] !px-4 !text-[13px]"
-                >
-                  Compare {Math.min(3, saved.length)}
-                </Link>
-              )}
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                {colleges.length > 0 && (
+                  <button type="button" onClick={() => void share()} className="btn btn-secondary !min-h-[36px] !px-4 !text-[13px]">
+                    {copied ? "Link copied" : "Share"}
+                  </button>
+                )}
+                <button type="button" onClick={() => window.print()} className="btn btn-secondary !min-h-[36px] !px-4 !text-[13px]">
+                  Print
+                </button>
+                <button type="button" onClick={download} className="btn btn-secondary !min-h-[36px] !px-4 !text-[13px]">
+                  Download
+                </button>
+                {colleges.length >= 2 && (
+                  <Link
+                    href={`/compare?slugs=${colleges.slice(0, 3).map((s) => encodeURIComponent(s.slug)).join(",")}`}
+                    className="btn btn-primary !min-h-[36px] !px-4 !text-[13px]"
+                  >
+                    Compare {Math.min(3, colleges.length)}
+                  </Link>
+                )}
+              </div>
             </div>
 
             {saved.map((item) => {

@@ -1,31 +1,12 @@
-// In-memory browser store matching the exact PostgreSQL schema of rt-enterprises-dev/SARAS.
-// The original repository seed is combined with the clearly labelled SARAS starter
-// catalogue in catalog-seed.ts. Admin-created records are merged over this base by
-// admin-store.ts; the catalogue does not invent fees, scores, deadlines, or contacts.
+// Everything the public pages show. The shapes match the PostgreSQL tables in database/migrations.
+// On the live website this starts empty and is filled by the server. In the preview it starts
+// with the SARAS starter directory, the same data the setup command puts into a new database.
 import type * as s from "@/db/schema";
-import { SEED_NOTES, SEED_PAGES, SEED_POPULAR_SEARCHES, SEED_SITE_CONFIG } from "./seed-data";
-import { LEGAL_DEFAULT_CONFIG } from "@/lib/legal-defaults";
-import {
-  BASE_CONSULTANCIES,
-  BASE_DEGREES,
-  BASE_DEGREE_DISCIPLINES,
-  BASE_DISCIPLINES,
-  BASE_EXAMS,
-  BASE_EXAM_PAPERS,
-  BASE_INSTITUTIONS,
-  BASE_INSTITUTION_DEGREES,
-  BASE_INSTITUTION_UNIVERSITIES,
-  BASE_PROGRAMS,
-  BASE_SCHOLARSHIPS,
-  BASE_SHORT_COURSES,
-  BASE_UNIVERSITIES,
-  BASE_VACANCIES,
-  EXTRA_NOTES,
-} from "./catalog-seed";
+import { SERVER_MODE } from "@/lib/runtime";
+import starterText from "./starter-catalogue.json?raw";
 
-const SEED_DATE = new Date("2026-12-16T10:26:51Z");
-
-export type InstitutionRow = typeof s.institutions.$inferSelect;
+type Extra = { province?: string | null; email?: string | null; bannerImage?: string | null; bannerAlt?: string | null; accreditation?: string | null; socialFacebook?: string | null; socialInstagram?: string | null; socialLinkedin?: string | null; studentSupport?: string | null };
+export type InstitutionRow = typeof s.institutions.$inferSelect & Extra;
 export type UniversityRow = typeof s.universities.$inferSelect;
 export type InstitutionScoreRow = typeof s.institutionScores.$inferSelect;
 export type DegreeRow = typeof s.degrees.$inferSelect;
@@ -37,120 +18,110 @@ export type LandingSectionRow = typeof s.landingSections.$inferSelect;
 export type BlogRow = typeof s.blogs.$inferSelect;
 export type NewsRow = typeof s.news.$inferSelect;
 export type EventRow = typeof s.events.$inferSelect;
-export type ScholarshipRow = typeof s.scholarships.$inferSelect;
+export type ScholarshipRow = typeof s.scholarships.$inferSelect & { provider?: string | null; eligibility?: string | null; educationLevel?: string | null; location?: string | null; applicationUrl?: string | null; opensOn?: string | null; deadlineOn?: string | null; verificationStatus?: string };
 export type ConsultancyRow = typeof s.consultancies.$inferSelect;
 export type ShortCourseRow = typeof s.shortCourses.$inferSelect;
 export type ExamRow = typeof s.exams.$inferSelect;
 export type ProgramRow = typeof s.programs.$inferSelect;
-export type VacancyRow = typeof s.vacancies.$inferSelect;
+export type VacancyRow = typeof s.vacancies.$inferSelect & { deadlineOn?: string | null; verificationStatus?: string; sourceUrl?: string | null };
 export type VideoRow = typeof s.videos.$inferSelect;
 export type MaterialCategoryRow = typeof s.materialCategories.$inferSelect;
 export type MaterialFileRow = typeof s.materialFiles.$inferSelect;
-export type DistrictRow = typeof s.districts.$inferSelect;
-export type ContactMessageRow = typeof s.contactMessages.$inferSelect;
+export type DeadlineRow = { id: number; institutionId: number | null; degreeId: number | null; title: string; opensOn: string | null; closesOn: string | null; examOn: string | null; notice: string | null; sourceUrl: string | null; sourceNote: string | null; verificationStatus: string; verifiedAt: Date | null };
+export type Licence = { registrationNumber: string; licenceNumber: string; licenceAuthority: string; licenceValidUntil: string | null; licenceVerified: boolean; licenceVerifiedAt: string | null; representations: { id: string; universityName: string; country: string; claimSource: string; evidenceNote: string; verified: boolean; checkedAt: string | null }[] };
+export type ListingMeta = { status: string; source: string; sourceUrl: string; verifiedAt: string | null; expiresAt: string | null; featured: boolean; whatsapp: string; email: string; studentSupport: string; licence?: Licence };
+export type JobMeta = { sponsored: boolean; isSample: boolean; applyUrl: string; applyEmail: string; experience: string };
+export type SourceMeta = { sourceReference: string; sourceUrl: string; reviewStatus: string };
+export type LiveAd = { id: number; name: string; label: string; image: string; alt: string; url: string | null; placement: { key: string; pages: string[]; position: string; aspect: string; maxSlots: number; exclusive: boolean } };
 
-const studyNotes: StudyNoteRow[] = SEED_NOTES.map((n, i) => ({
-  id: i + 1,
-  slug: n.slug,
-  title: n.title,
-  educationLevel: n.educationLevel,
-  institutionId: null,
-  universityId: null,
-  degreeId: null,
-  programName: null,
-  academicYear: n.academicYear,
-  semester: null,
-  subject: n.subject,
-  chapterNumber: n.chapterNumber,
-  chapterTitle: n.chapterTitle,
-  topic: n.topic ?? null,
-  noteType: n.noteType,
-  summary: n.summary,
-  content: n.content,
-  keyConcepts: n.keyConcepts,
-  formulas: n.formulas,
-  questions: n.questions,
-  coverImage: null,
-  pdfUrl: null,
-  tags: n.tags,
-  authorName: "SARAS Editorial",
-  reviewerName: null,
-  sourceReference: n.sourceReference,
-  sourceUrl: null,
-  isVerified: false,
-  verifiedAt: null,
-  status: "published",
-  metaDescription: n.summary.slice(0, 300),
-  viewCount: 0,
-  downloadCount: 0,
-  createdAt: SEED_DATE,
-  updatedAt: SEED_DATE,
-}));
-
-const cmsPages: CmsPageRow[] = SEED_PAGES.map((p, i) => ({
-  id: i + 1,
-  slug: p.slug,
-  title: p.title,
-  eyebrow: p.eyebrow,
-  subtitle: p.subtitle,
-  heroImage: p.heroImage,
-  heroImageAlt: p.heroImageAlt,
-  template: p.template,
-  blocks: p.blocks as unknown as s.CmsBlock[],
-  content: null,
-  showInNav: p.showInNav,
-  navLabel: p.navLabel,
-  navOrder: p.navOrder,
-  showInFooter: p.showInFooter,
-  footerGroup: p.footerGroup,
-  metaTitle: p.metaTitle,
-  metaDescription: p.metaDescription,
-  ogImage: null,
-  keywords: p.keywords,
-  noIndex: false,
-  status: "published",
-  publishedAt: SEED_DATE,
-  updatedBy: null,
-  createdAt: SEED_DATE,
-  updatedAt: SEED_DATE,
-}));
-
-export const INITIAL_STUDY_NOTES: StudyNoteRow[] = [...studyNotes, ...EXTRA_NOTES];
-export const INITIAL_CMS_PAGES: CmsPageRow[] = [...cmsPages];
-export const INITIAL_SITE_CONFIG: Record<string, string> = {
-  ...SEED_SITE_CONFIG,
-  ...LEGAL_DEFAULT_CONFIG,
-  seo_home_title: "SARAS | Schools, Colleges, Universities & Student Jobs in Nepal",
-};
+const localDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kathmandu" }).format(new Date());
 
 export const store = {
-  siteConfig: { ...INITIAL_SITE_CONFIG } as Record<string, string>,
-  popularSearches: [...SEED_POPULAR_SEARCHES],
+  today: localDay(),
+  showingDrafts: false,
+  siteConfig: {} as Record<string, string>,
+  popularSearches: [] as { term: string; position: number }[],
   landingSections: [] as LandingSectionRow[],
-  landingSectionDrafts: [] as LandingSectionRow[],
-  cmsPages,
-  studyNotes: [...studyNotes, ...EXTRA_NOTES],
-  examPapers: [...BASE_EXAM_PAPERS],
-  institutions: [...BASE_INSTITUTIONS],
-  universities: [...BASE_UNIVERSITIES],
+  cmsPages: [] as CmsPageRow[],
+  studyNotes: [] as StudyNoteRow[],
+  examPapers: [] as ExamPaperRow[],
+  institutions: [] as InstitutionRow[],
+  universities: [] as UniversityRow[],
   institutionScores: [] as InstitutionScoreRow[],
-  degrees: [...BASE_DEGREES],
-  disciplines: [...BASE_DISCIPLINES],
-  institutionDegrees: [...BASE_INSTITUTION_DEGREES],
-  institutionUniversities: [...BASE_INSTITUTION_UNIVERSITIES],
-  degreeDisciplines: [...BASE_DEGREE_DISCIPLINES],
+  degrees: [] as DegreeRow[],
+  disciplines: [] as DisciplineRow[],
+  institutionDegrees: [] as { institutionId: number; degreeId: number }[],
+  institutionUniversities: [] as { institutionId: number; universityId: number }[],
+  degreeDisciplines: [] as { degreeId: number; disciplineId: number }[],
+  scholarships: [] as ScholarshipRow[],
+  consultancies: [] as ConsultancyRow[],
+  shortCourses: [] as ShortCourseRow[],
+  exams: [] as ExamRow[],
+  programs: [] as ProgramRow[],
+  vacancies: [] as VacancyRow[],
+  admissionDeadlines: [] as DeadlineRow[],
+  localities: [] as { district: string; name: string; kind: string }[],
+  // Held back until there is genuine content for them.
   blogs: [] as BlogRow[],
   news: [] as NewsRow[],
   events: [] as EventRow[],
-  scholarships: [...BASE_SCHOLARSHIPS],
-  consultancies: [...BASE_CONSULTANCIES],
-  shortCourses: [...BASE_SHORT_COURSES],
-  exams: [...BASE_EXAMS],
-  programs: [...BASE_PROGRAMS],
-  vacancies: [...BASE_VACANCIES],
   videos: [] as VideoRow[],
   materialCategories: [] as MaterialCategoryRow[],
   materialFiles: [] as MaterialFileRow[],
-  districts: [] as DistrictRow[],
-  contactMessages: [] as ContactMessageRow[],
+  listingMeta: {} as Record<string, ListingMeta>,
+  jobMeta: {} as Record<string, JobMeta>,
+  sourceMeta: { scholarship: {}, exam: {}, shortCourse: {} } as Record<"scholarship" | "exam" | "shortCourse", Record<string, SourceMeta>>,
+  ads: [] as LiveAd[],
 };
+
+const TIMES = ["createdAt", "updatedAt", "verifiedAt", "publishedAt", "lastVerifiedAt"];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>;
+function revive(rows: Loose[]): Loose[] {
+  return rows.map((row) => {
+    const out = { ...row };
+    for (const key of TIMES) if (typeof out[key] === "string") out[key] = new Date(out[key]);
+    return out;
+  });
+}
+
+function fill(data: Loose): void {
+  const target = store as Loose;
+  for (const [key, value] of Object.entries(data)) {
+    if (!(key in target)) continue;
+    target[key] = Array.isArray(value) ? revive(value) : value;
+  }
+}
+
+let version = 0;
+const listeners = new Set<() => void>();
+export const dataVersion = () => version;
+export function onDataChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Replaces everything with what the server sent (see server/public.ts). */
+export function hydrate(payload: Loose): void {
+  store.today = payload.today;
+  store.showingDrafts = payload.preview === true;
+  fill(payload.store);
+  store.listingMeta = payload.meta.listings;
+  store.jobMeta = payload.meta.jobs;
+  store.sourceMeta = payload.meta.sources;
+  store.ads = payload.ads;
+  version += 1;
+  for (const fn of listeners) fn();
+}
+
+if (!SERVER_MODE) {
+  const starter = JSON.parse(starterText) as Loose;
+  const source = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([slug, text]) => [slug, { sourceReference: text ?? "", sourceUrl: "", reviewStatus: "pending_review" }]));
+  fill({
+    ...starter,
+    institutions: starter.institutions.map((r: Loose) => ({ ...r, province: starter.provinceByDistrict[r.district] ?? null })),
+    localities: starter.localities.map((l: Loose) => ({ district: l.district, name: l.name, kind: l.type })),
+    jobMeta: Object.fromEntries(Object.entries(starter.jobMeta as Record<string, Loose>).map(([slug, j]) => [slug, { sponsored: false, isSample: j.isSample, applyUrl: j.applyUrl ?? "", applyEmail: j.applyEmail ?? "", experience: j.experience ?? "" }])),
+    sourceMeta: { scholarship: source(starter.sourceMeta.scholarship), exam: source(starter.sourceMeta.exam), shortCourse: source(starter.sourceMeta.shortCourse) },
+  });
+}

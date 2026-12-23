@@ -19,6 +19,7 @@ import {
 } from "react";
 import { EASE } from "@/components/motion";
 import { store } from "@/db/store";
+import { sendRequest, sentMessage } from "@/lib/api";
 
 export type ApplicationStatus = "Researching" | "Shortlisted" | "Preparing Exam" | "Applied" | "Admitted";
 
@@ -342,6 +343,7 @@ export function DetailActionBar({
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "sending" | "ok" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState("");
 
   const saved = ready && isSaved(item.slug);
   const compared = ready && isCompared(item.slug);
@@ -370,10 +372,7 @@ export function DetailActionBar({
     setStatus("sending");
     setError(null);
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reference = await sendRequest({
           name: fd.get("name"),
           email: fd.get("email"),
           phone: fd.get("phone"),
@@ -381,12 +380,11 @@ export function DetailActionBar({
           message: note || `Please share updated fee structure, scholarship criteria, and admission deadlines for ${item.name}.`,
           organizationName: item.name,
           kind: "institution",
+          institutionSlug: item.slug,
           website_hp: fd.get("website_hp"),
           consent: fd.get("consent") === "on",
-        }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error || "Could not send enquiry.");
+      setSent(sentMessage(reference));
       setStatus("ok");
       form.reset();
     } catch (err) {
@@ -481,7 +479,7 @@ export function DetailActionBar({
                   </span>
                   <p className="mt-4 text-[17px] font-semibold text-[#1d1d1f]">Enquiry received</p>
                   <p className="mx-auto mt-1.5 max-w-sm text-[14px] text-[#86868b]">
-                    Your enquiry for {item.name} has been saved privately for review. SARAS is an education discovery platform and does not provide counselling; please also confirm official fees and dates directly with the institution.
+                    {sent} SARAS is an education discovery platform and does not provide counselling; please also confirm official fees and dates directly with the institution.
                   </p>
                   <button type="button" onClick={() => setOpen(false)} className="btn btn-primary mt-6">
                     Done
@@ -651,5 +649,17 @@ export function CompareDock() {
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+/** Saves a degree or programme next to the saved colleges. */
+export function SaveCourseButton({ slug, title, href }: { slug: string; title: string; href: string }) {
+  const { isSaved, toggleSave } = useStudent();
+  const key = `course:${slug}`;
+  const on = isSaved(key);
+  return (
+    <button type="button" aria-pressed={on} onClick={() => toggleSave({ slug: key, name: title, href, instituteType: "Course" })} className="btn btn-secondary">
+      {on ? "Saved" : "Save course"}
+    </button>
   );
 }

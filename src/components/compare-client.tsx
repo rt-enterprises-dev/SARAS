@@ -11,6 +11,7 @@ import { useStudent } from "@/components/student-context";
 import { inferInstitutionKind } from "@/lib/media";
 import { imageSrc, safeHttpUrl, stripHtml } from "@/lib/site";
 import { placeLabel, publicVerificationLabel } from "@/lib/copy";
+import { catalogueFetch } from "@/lib/catalogue-query";
 
 type ComparedCollege = {
   id: number;
@@ -22,6 +23,7 @@ type ComparedCollege = {
   isVerified: boolean;
   verificationStatus?: string | null;
   scholarship?: string | null;
+  admissionRequirements?: string | null;
   district: string | null;
   city: string | null;
   featuredImg: string | null;
@@ -96,7 +98,7 @@ function PickerSlot({
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/compare?q=${encodeURIComponent(query.trim())}`, { signal: ctrl.signal });
+        const res = await catalogueFetch(`/api/compare?q=${encodeURIComponent(query.trim())}`, { signal: ctrl.signal });
         if (res.ok) {
           const data = (await res.json()) as { suggestions: Suggestion[] };
           setResults(data.suggestions.filter((x) => !existing.has(x.slug)));
@@ -200,7 +202,7 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
     }
     const ctrl = new AbortController();
     setLoading(true);
-    fetch(`/api/compare?slugs=${slugs.map(encodeURIComponent).join(",")}`, { signal: ctrl.signal, cache: "no-store" })
+    catalogueFetch(`/api/compare?slugs=${slugs.map(encodeURIComponent).join(",")}`, { signal: ctrl.signal, cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((data: { items: ComparedCollege[] }) => setItems(data.items ?? []))
       .catch(() => {})
@@ -475,6 +477,14 @@ export function CompareClient({ initialSlugs }: { initialSlugs: string[] }) {
                     ) : (
                       <span className="text-[#86868b]">Contact college</span>
                     )}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="px-5 py-4 text-[13px] text-[#86868b]">Admission requirements</td>
+                {items.map((c) => (
+                  <td key={c.slug} className="px-5 py-4 text-[13px] text-[#424245]">
+                    {c.admissionRequirements || <span className="text-[#86868b]">Not listed</span>}
                   </td>
                 ))}
               </tr>

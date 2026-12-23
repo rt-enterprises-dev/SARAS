@@ -396,19 +396,25 @@ export function BackToTop() {
 export function SectionNav({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = useState(items[0]?.id ?? "");
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-140px 0px -55% 0px", threshold: [0.15, 0.5] },
-    );
-    for (const it of items) {
-      const el = document.getElementById(it.id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const sections = items.map((it) => document.getElementById(it.id)).filter((el): el is HTMLElement => Boolean(el));
+      if (!sections.length) return;
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const passed = sections.filter((el) => el.getBoundingClientRect().top <= 180);
+      const current = atEnd && window.scrollY > 0 ? sections[sections.length - 1] : (passed[passed.length - 1] ?? sections[0]);
+      setActive(current.id);
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    update();
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, [items]);
 
   return (

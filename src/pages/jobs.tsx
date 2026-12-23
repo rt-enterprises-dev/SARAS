@@ -5,7 +5,8 @@ import { AdSlot } from "@/components/ads";
 import { JobsClient, type JobItem } from "@/components/jobs-client";
 import { PageHero } from "@/components/ui";
 import { breadcrumbJsonLd, canonical, collectionPageJsonLd, jobPostingJsonLd } from "@/lib/seo";
-import { getJobMeta } from "@/lib/admin-store";
+import { publicVerificationLabel } from "@/lib/copy";
+import { getJobMeta } from "@/lib/site-data";
 import { isPreviewJob, TOOL_PAGES } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export default function JobsPage() {
       applyUrl: meta?.applyUrl,
       applyEmail: meta?.applyEmail,
       experience: meta?.experience,
+      checked: publicVerificationLabel(r.verificationStatus),
     };
   });
 

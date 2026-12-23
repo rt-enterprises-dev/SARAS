@@ -1,6 +1,6 @@
 import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from "react";
 import { safeHref } from "@/lib/site";
-import { useRouter } from "@/shims/next-navigation";
+import { pageHref, useRouter } from "@/shims/next-navigation";
 
 export type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
@@ -22,7 +22,7 @@ const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   const external = isExternal(href);
   const isAnchor = href.startsWith("#") && !href.startsWith("#/");
   const isInternal = !external && !isAnchor && href.startsWith("/");
-  const renderedHref = isInternal ? `#${href}` : href;
+  const renderedHref = isInternal ? pageHref(href) : href;
   const safeRel = target === "_blank" ? rel || "noopener noreferrer" : rel;
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {

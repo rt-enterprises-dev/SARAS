@@ -30,7 +30,6 @@ import { degreeImage, disciplineImage, inferInstitutionKind, institutionCover } 
 import { collegeMarks, getHomeData, getSiteConfig, popularSearches, schoolRecommendations, topCollegesByCourse } from "@/lib/queries";
 import { faqJsonLd, itemListJsonLd } from "@/lib/seo";
 import { excerpt, formatDateLabel, imageSrc, instHref, parseFaq } from "@/lib/site";
-import { getSession } from "@/lib/admin-store";
 
 export const dynamic = "force-dynamic";
 
@@ -110,9 +109,8 @@ const numCfg = (v: unknown, fallback: number, min = 1, max = 500) => {
 
 const strCfg = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v : fallback);
 
-export default function HomePage({ preview = false }: { preview?: boolean } = {}) {
-  const showPreviewDrafts = preview && getSession() !== null;
-  const [sections, config] = [getLandingSections(false, showPreviewDrafts), getSiteConfig()];
+export default function HomePage() {
+  const [sections, config] = [getLandingSections(), getSiteConfig()];
   const secMap = new Map(sections.map((sec) => [sec.key, sec]));
 
   const marqueeCfg = secMap.get("marquee")?.config ?? {};
@@ -914,11 +912,6 @@ export default function HomePage({ preview = false }: { preview?: boolean } = {}
           faqJsonLd(faqs),
         ]}
       />
-      {showPreviewDrafts && (
-        <div className="bg-[#12151b] px-4 py-2.5 text-center text-[12.5px] font-medium text-white">
-          Preview mode: unpublished homepage drafts are shown. This preview is only available while signed in to the admin panel.
-        </div>
-      )}
       {sections.map((sec) => (
         <Fragment key={sec.key}>
           {renderSection(sec)}

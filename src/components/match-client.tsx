@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-// 4-step serene college & course matchmaker backed by /api/match (PostgreSQL).
+// 4-step serene college & course matchmaker using the published directory.
 import Link from "@/shims/next-link";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { useStudent } from "@/components/student-context";
 import { placeLabel } from "@/lib/copy";
 import { inferInstitutionKind } from "@/lib/media";
 import { imageSrc } from "@/lib/site";
+import { catalogueFetch } from "@/lib/catalogue-query";
 
 type DisciplineOption = { id: number; title: string };
 
@@ -84,7 +85,7 @@ export function MatchClient({ disciplines }: { disciplines: DisciplineOption[] }
     });
     if (level !== "school" && discipline) sp.set("discipline", discipline);
     try {
-      const res = await fetch(`/api/match?${sp.toString()}`, { cache: "no-store" });
+      const res = await catalogueFetch(`/api/match?${sp.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Unable to compute matches right now.");
       const data = (await res.json()) as { matches: MatchResult[] };
       setMatches(data.matches ?? []);

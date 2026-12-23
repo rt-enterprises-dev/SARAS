@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/runtime";
 // Shared, framework-agnostic site configuration (safe to import from client and server).
 // Navigation, footer, section copy and SEO metadata for SARAS.
 import createDOMPurify from "dompurify";
@@ -7,7 +8,7 @@ export const SITE = {
   name: "SARAS",
   tagline:
     "Inspired by Goddess Saraswati, SARAS connects students with schools, colleges, universities, scholarships, and career opportunities through one trusted education platform.",
-  url: "https://saras.edu.np",
+  url: SITE_URL,
   title: "SARAS | Schools, Colleges, Universities & Student Jobs in Nepal",
   description:
     "Inspired by Goddess Saraswati. Discover schools, colleges, universities, degrees, scholarships, study notes, and student jobs across Nepal in one calm place.",
@@ -37,6 +38,7 @@ export const NAV_PRIMARY = [
 export const NAV_MORE = [
   { href: "/match", label: "Find My Match" },
   { href: "/scholarship", label: "Scholarships" },
+  { href: "/admission", label: "Admission Calendar" },
   { href: "/exams", label: "Entrance Exams" },
   { href: "/notes", label: "Study Notes" },
   { href: "/past-papers", label: "Past Papers" },
@@ -48,7 +50,7 @@ export const NAV_MORE = [
   { href: "/shortlist", label: "My Shortlist" },
   { href: "/brand", label: "Brand & Logo" },
   { href: "/membership", label: "For Institutions" },
-  { href: "/register-institution", label: "Register Institution" },
+  { href: "/register-institution", label: "Send a Request" },
   { href: "/contact", label: "Contact Us" },
 ];
 
@@ -81,8 +83,12 @@ export const FOOTER_GROUPS = [
     links: [
       { title: "Study Notes", href: "/notes" },
       { title: "Past & Model Papers", href: "/past-papers" },
+      { title: "How SARAS scores institutions", href: "/p/how-saras-scores-institutions" },
+      { title: "Choosing a college", href: "/p/how-to-choose-a-college-in-nepal" },
+      { title: "Early childhood guide", href: "/p/early-childhood-education-guide-for-parents" },
       { title: "Early Childhood & Schools", href: "/early-childhood" },
       { title: "Entrance Exams", href: "/exams" },
+      { title: "Admission Calendar", href: "/admission" },
       { title: "Study Abroad", href: "/consultancy" },
       { title: "Skill Courses", href: "/short-term-courses" },
       { title: "About SARAS", href: "/about-us" },
@@ -434,6 +440,21 @@ export const LEGAL_PAGES: Record<string, { title: string; configKey: string; des
     configKey: "legal_privacy_policy",
     description: "How SARAS collects, uses, retains, and protects personal information.",
   },
+  "refund-and-cancellation-policy": {
+    title: "Refund and Cancellation Policy",
+    configKey: "legal_refund_policy",
+    description: "How memberships and advertising can be cancelled and when money is returned.",
+  },
+  "payments-and-subscriptions": {
+    title: "Payments and Subscriptions",
+    configKey: "legal_payments",
+    description: "How institutions pay SARAS, how payments are checked, and what happens when a plan ends.",
+  },
+  "data-retention-policy": {
+    title: "Data Retention and Deletion Policy",
+    configKey: "legal_data_retention",
+    description: "What SARAS keeps, for how long, and how to ask for deletion.",
+  },
   disclaimer: {
     title: "Disclaimer",
     configKey: "legal_disclaimer",
@@ -499,14 +520,12 @@ export const TOOL_PAGES: Record<string, ListPageMeta> = {
     keywords: ["college shortlist", "application tracker"],
   },
   "register-institution": {
-    title: "Register Your Institution on SARAS | Schools, Colleges & Universities",
-    description:
-      "Claim your existing SARAS listing or request a new profile for your school, college or university in Nepal with verified representative credentials.",
-    h1: "Register your institution",
-    eyebrow: "For institutions",
-    intro:
-      "Search the SARAS directory, request management access to your existing school, college or university profile, or submit a new institution for Super Admin review.",
-    keywords: ["register college nepal", "claim school profile saras", "institution portal nepal"],
+    title: "Send a Request to SARAS | New Listings, Updates and Corrections",
+    description: "Add a school, college or university to SARAS, update a listing, ask for verification, report a mistake, or ask about membership and advertising.",
+    h1: "Send a request",
+    eyebrow: "For institutions, students and parents",
+    intro: "Add an institution, update a listing, report a mistake, or ask about membership and advertising. No account is needed.",
+    keywords: ["register college nepal", "update school profile", "saras correction"],
   },
   brand: {
     title: "SARAS Brand & Logo | Meaning, Construction & Guidelines",
@@ -537,9 +556,9 @@ export const STATIC_PAGES: Record<string, ListPageMeta> = {
     title: "Admission Guide Nepal 2026 | Dates, Exams & Application Steps",
     description:
       "Nepal admission calendar and guidance: entrance exam dates, application windows, required documents, eligibility and the best programs to apply for.",
-    h1: "Admissions",
+    h1: "Admission calendar",
     eyebrow: "Application season",
-    intro: "Entrance exam dates, application windows and the programmes opening soon: all in one calendar view.",
+    intro: "Admission dates, scholarship deadlines and entrance exams in one place. A date says Confirmed only after we checked the official notice.",
     banner: "/images/edu-planning-desk.jpg",
     bannerAlt: "Planning desk with notebook and comparison chart sketch",
     keywords: ["admission nepal 2026", "college admission dates", "entrance exam calendar"],

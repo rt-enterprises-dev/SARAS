@@ -1,14 +1,7 @@
 "use client";
 // Shared Super Admin UI primitives. Visual language matches the existing SARAS admin console
 // (white cards, hairline borders, pill buttons, system type).
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
-import { LIMITS, getAdminVersion, subscribeAdmin } from "@/lib/admin-store";
-
-export function useAdminSync(): number {
-  const [v, setV] = useState(() => getAdminVersion());
-  useEffect(() => subscribeAdmin(() => setV(getAdminVersion())), []);
-  return v;
-}
+import { useId, type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 
 export function Card({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -202,102 +195,3 @@ export function Tabs({ items, active, onChange }: { items: { id: string; label: 
   );
 }
 
-/** Reads an uploaded image, checks its real type by signature bytes and its size, returns a data URL. */
-export async function readImage(file: File, maxBytes: number): Promise<{ ok: true; dataUrl: string } | { ok: false; error: string }> {
-  const allowed = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowed.includes(file.type)) return { ok: false, error: "Upload a JPG, PNG or WebP image." };
-  if (file.size > maxBytes) return { ok: false, error: `Image is larger than ${Math.round(maxBytes / 1024)} KB. Compress it and try again.` };
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-  const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
-  const isWebp =
-    head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 &&
-    head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50;
-  if (!isJpeg && !isPng && !isWebp) return { ok: false, error: "The file content is not a valid image." };
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error("Could not read the file."));
-    r.readAsDataURL(file);
-  });
-  if (typeof Image !== "undefined") {
-    const dimOk = await new Promise<boolean>((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0 && img.naturalWidth <= 8000 && img.naturalHeight <= 8000);
-      img.onerror = () => resolve(false);
-      img.src = dataUrl;
-    });
-    if (!dimOk) return { ok: false, error: "Image could not be decoded or exceeds 8000 × 8000 px." };
-  }
-  return { ok: true, dataUrl };
-}
-
-export function ImageField({
-  label,
-  value,
-  onChange,
-  maxBytes = LIMITS.imageBytes,
-  hint,
-}: {
-  label: string;
-  value: string | null;
-  onChange: (dataUrl: string | null) => void;
-  maxBytes?: number;
-  hint?: string;
-}) {
-  const [error, setError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const id = useId();
-  const handle = async (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    try {
-      const res = await readImage(f, maxBytes);
-      if (!res.ok) {
-        setError(res.error);
-        if (inputRef.current) inputRef.current.value = "";
-        return;
-      }
-      setError("");
-      onChange(res.dataUrl);
-    } catch {
-      setError("Could not read the selected image.");
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  };
-  return (
-    <div>
-      <Label htmlFor={id} hint={hint ?? `JPG, PNG or WebP · max ${Math.round(maxBytes / 1024)} KB`}>{label}</Label>
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        {value && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="h-16 w-24 rounded-[10px] border border-black/[0.08] object-cover" />
-        )}
-        <input ref={inputRef} id={id} type="file" accept="image/jpeg,image/png,image/webp" onChange={handle} className="text-[13px] text-[#424245] file:mr-3 file:rounded-full file:border-0 file:bg-[#f5f4f0] file:px-3.5 file:py-1.5 file:text-[12.5px] file:font-medium" />
-        {value && (
-          <button type="button" onClick={() => { onChange(null); if (inputRef.current) inputRef.current.value = ""; }} className="text-[12.5px] font-medium text-[#9b1c1c] hover:underline">
-            Remove
-          </button>
-        )}
-      </div>
-      {error && <p role="alert" className="mt-1.5 text-[12.5px] text-[#9b1c1c]">{error}</p>}
-    </div>
-  );
-}
-
-export function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return "Not listed";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kathmandu" });
-}
-
-export function fmtNpr(n: number): string {
-  return `NPR ${Math.round(n).toLocaleString("en-US")}`;
-}
-
-export function fmtDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kathmandu" });
-}

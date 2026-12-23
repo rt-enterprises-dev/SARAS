@@ -7,7 +7,6 @@ import { store } from "@/db/store";
 import { saraScore } from "@/lib/copy";
 import { resolveInstitutionLogo } from "@/lib/logo-resolver";
 import { ALL_DISTRICTS, PROVINCES } from "@/lib/nepal";
-import { loadData } from "@/lib/admin-store";
 
 export const PAGE_SIZE = 12;
 
@@ -176,7 +175,7 @@ export function universityOptions(): Option[] {
 }
 
 export function districtOptions(): Option[] {
-  const names = store.districts.length > 0 ? store.districts.map((d) => d.name) : ALL_DISTRICTS;
+  const names = ALL_DISTRICTS;
   return [...new Set(names)]
     .sort((a, b) => a.localeCompare(b))
     .map((name) => ({ value: name, label: name }));
@@ -455,7 +454,7 @@ export function getInstitutionScore(entityId: number, entityType: "institution" 
 }
 
 function profileExtras(slug: string) {
-  const listing = loadData().listings.find((row) => row.slug === slug);
+  const listing = store.institutions.find((row) => row.slug === slug);
   return {
     bannerImage: listing?.bannerImage ?? null,
     bannerAlt: listing?.bannerAlt ?? null,
@@ -1757,7 +1756,7 @@ export function searchWithFacets(raw: string, facets: SearchFacets = {}) {
 }
 
 export function searchFilterOptions() {
-  const districts = (store.districts.length > 0 ? store.districts.map((d) => d.name) : ALL_DISTRICTS)
+  const districts = [...ALL_DISTRICTS]
     .slice()
     .sort((a, b) => a.localeCompare(b));
   const subjects = [
@@ -1805,4 +1804,49 @@ export function institutionStudyResources(institutionId: number) {
       kind: p.paperKind,
     }));
   return { notes, papers };
+}
+
+/** Edits needed to turn one word into the other. Two swapped letters count as one mistake. */
+function wordDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/** For a search that found nothing: the closest words that really are in the directory, or null. */
+export function suggestSearch(query: string): string | null {
+  const split = (s: string | null | undefined) => (s ?? "").toLowerCase().match(/[\p{L}\p{N}+]+/gu) ?? [];
+  const words = split(query);
+  if (!words.length || query.length > 60) return null;
+  const known = new Set<string>();
+  const add = (...texts: (string | null | undefined)[]) => texts.forEach((t) => split(t).forEach((w) => w.length > 2 && known.add(w)));
+  for (const x of store.degrees) add(x.title, x.shortName);
+  for (const x of store.disciplines) add(x.title);
+  for (const x of store.institutions) add(x.name, x.city, x.district);
+  for (const x of store.universities) add(x.fullname, x.city);
+  for (const x of store.studyNotes) add(x.subject, x.title);
+  for (const x of store.exams) add(x.title);
+  for (const x of store.scholarships) add(x.name);
+  let changed = false;
+  const fixed = words.map((word) => {
+    if (word.length < 4 || known.has(word)) return word;
+    let best = word;
+    let fewest = (word.length < 7 ? 1 : 2) + 1;
+    for (const candidate of known) {
+      if (Math.abs(candidate.length - word.length) >= fewest) continue;
+      const n = wordDistance(word, candidate);
+      if (n < fewest) [best, fewest] = [candidate, n];
+    }
+    changed ||= best !== word;
+    return best;
+  });
+  if (!changed) return null;
+  const better = fixed.join(" ");
+  return Object.values(searchWithFacets(better)).some((group) => Array.isArray(group) && group.length > 0) ? better : null;
 }

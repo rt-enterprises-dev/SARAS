@@ -68,7 +68,7 @@ export default function PastPapersPage({ searchParams }: { searchParams: Record<
         title={TITLE}
         h1="Past &amp; model exam papers"
         eyebrow="Examination archive"
-        description="Genuine previous-year papers, kept separate from model and sample questions. Every paper shows its exam year, board or university, and source."
+        description="Model papers and practice sets, kept apart from real past papers. Every paper shows its kind, year and source. Real past papers are added once their source is confirmed."
         image={CATEGORY_IMAGES.pastPapers}
         imageAlt="Neatly stacked archival examination booklets and study papers on a desk"
         count={result.total}
